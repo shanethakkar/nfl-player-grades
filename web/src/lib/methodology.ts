@@ -13,6 +13,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 
 import { sql } from "./db";
+import { DATA_CACHE_OPTIONS } from "./cache-config";
 
 export type TierExample = {
   player_id: number;
@@ -165,7 +166,7 @@ async function _getGradeTierExamples(): Promise<TierBucket[]> {
 export const getGradeTierExamples = unstable_cache(
   _getGradeTierExamples,
   ["grade-tier-examples"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 export type CurrentTopEntry = {
@@ -270,7 +271,7 @@ async function _getCurrentTopAtPosition(
 export const getCurrentTopAtPosition = unstable_cache(
   _getCurrentTopAtPosition,
   ["current-top-at-position"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 
@@ -342,5 +343,5 @@ async function _getCurrentTopTeamsByPhase(
 export const getCurrentTopTeamsByPhase = unstable_cache(
   _getCurrentTopTeamsByPhase,
   ["current-top-teams-by-phase"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );

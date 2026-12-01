@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { CDN_CACHE_HEADERS } from "@/lib/http-cache";
 import { searchPlayers } from "@/lib/queries";
 
 /**
@@ -22,5 +23,5 @@ export async function GET(request: Request) {
   if (limit > 25) limit = 25;
 
   const results = await searchPlayers(q, limit);
-  return NextResponse.json({ q, results });
+  return NextResponse.json({ q, results }, { headers: CDN_CACHE_HEADERS });
 }

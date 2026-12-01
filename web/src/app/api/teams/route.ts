@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db";
+import { CDN_CACHE_HEADERS } from "@/lib/http-cache";
 import type { Team } from "@/types";
 
 export async function GET() {
@@ -8,5 +9,5 @@ export async function GET() {
     FROM teams
     ORDER BY conference, division, name
   `;
-  return NextResponse.json(teams);
+  return NextResponse.json(teams, { headers: CDN_CACHE_HEADERS });
 }

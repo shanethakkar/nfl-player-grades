@@ -13,10 +13,11 @@ import { getAllPlayerSlugs, getPlayerDetailBySlug } from "@/lib/queries";
 
 // ISR. All known slugs are prerendered at build so crawler walks
 // of unique player URLs hit the CDN instead of a function. Pages
-// revalidate daily; the weekly pipeline is the real data cadence.
+// revalidate every 7 days as a safety net; the weekly pipeline purges them
+// via POST /api/revalidate, which is the real data cadence.
 // Unknown slugs call notFound() after a single indexed slug lookup
 // and do not load the full player-detail query.
-export const revalidate = 86400;
+export const revalidate = 604800;
 export const dynamicParams = true;
 
 export async function generateStaticParams() {

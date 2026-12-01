@@ -28,10 +28,11 @@ import {
   type TierExample,
 } from "@/lib/methodology";
 
-// ISR — re-render the page at most once per hour. Underlying queries
-// are also wrapped in `unstable_cache` with the same TTL, so most
-// visits become CDN cache hits with zero server work.
-export const revalidate = 3600;
+// ISR — re-render the page at most once per week (and whenever the weekly
+// pipeline calls POST /api/revalidate). Underlying queries are also wrapped
+// in `unstable_cache` with the same TTL, so most visits become CDN cache
+// hits with zero server work.
+export const revalidate = 604800;
 
 export const metadata = {
   title: "How grades work — NFL Player Grades",

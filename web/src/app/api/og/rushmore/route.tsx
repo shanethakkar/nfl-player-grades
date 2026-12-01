@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { CDN_CACHE_HEADERS } from "@/lib/http-cache";
 
 import { sql } from "@/lib/db";
 import {
@@ -120,7 +121,7 @@ export async function GET() {
         </div>
       </div>
     ),
-    { width: 1200, height: 630 },
+    { width: 1200, height: 630, headers: CDN_CACHE_HEADERS },
   );
 }
 

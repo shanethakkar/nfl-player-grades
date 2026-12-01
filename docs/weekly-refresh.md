@@ -39,6 +39,47 @@ Neon.
    gh run watch --repo shanethakkar/nfl-player-grades
    ```
 
+## Website cache purge
+
+The site caches every page and database query for 7 days (`revalidate =
+604800`, `web/src/lib/cache-config.ts`) so crawlers don't keep Neon awake.
+After a weekly refresh, `POST /api/revalidate` purges those caches, which
+is how new grades appear on Wednesday.
+
+- Needs the same random value in two places: the `REVALIDATE_SECRET`
+  repository secret (GitHub) and the `REVALIDATE_SECRET` environment
+  variable on the Vercel project (Production).
+- Vercel Firewall has a bypass rule for exactly `POST /api/revalidate` so
+  Bot Protection doesn't challenge the workflow's curl; the endpoint still
+  needs the secret.
+- To purge by hand: `curl -X POST https://nfl-grades.shanethakkar.com/api/revalidate -H "Authorization: Bearer $REVALIDATE_SECRET"`.
+- Public API responses (`/api/teams`, `/api/players/search`, `/api/grades`,
+  `/api/og/*`) also carry `s-maxage=86400, stale-while-revalidate=604800`,
+  so they can lag a purge by up to a day.
+- Add this as the last step of `.github/workflows/weekly.yml` (it must be
+  committed by someone whose token has the `workflow` scope):
+
+```yaml
+      - name: Refresh the website cache
+        # The site caches pages and queries for 7 days; this purges them so
+        # the new grades show up now. Needs the REVALIDATE_SECRET repository
+        # secret (same value as the REVALIDATE_SECRET env var on the Vercel
+        # project). A failure here does not undo the grades, and the site
+        # still refreshes itself within 7 days.
+        env:
+          REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
+          SITE_URL: https://nfl-grades.shanethakkar.com
+        run: |
+          if [ -z "$REVALIDATE_SECRET" ]; then
+            echo "REVALIDATE_SECRET is not set; skipping cache purge" >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 3 --retry-delay 10 \
+            -X POST "$SITE_URL/api/revalidate" \
+            -H "Authorization: Bearer $REVALIDATE_SECRET"
+          echo
+```
+
 ## When a run fails
 
 GitHub emails you; the previous week's grades are still live.

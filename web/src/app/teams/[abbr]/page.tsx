@@ -7,7 +7,7 @@ import { generateTeamMetadata, TeamProfile } from "../_lib/team-profile";
 // ISR. `/teams/[abbr]` is the team's latest season. All 32
 // abbreviations are prerendered at build time; unknown abbrs 404
 // after a single cheap lookup.
-export const revalidate = 86400;
+export const revalidate = 604800;
 export const dynamicParams = true;
 
 type PageProps = {

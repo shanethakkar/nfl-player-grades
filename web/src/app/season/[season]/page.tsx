@@ -6,7 +6,7 @@ import { generateHomeMetadata, HomeLeaderboard } from "../../_lib/home";
 
 // ISR. Historical leaderboard seasons (default position, QB) are
 // prerendered so year-picker clicks hit the CDN.
-export const revalidate = 86400;
+export const revalidate = 604800;
 export const dynamicParams = true;
 
 type PageProps = {
