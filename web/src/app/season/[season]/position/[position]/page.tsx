@@ -10,7 +10,7 @@ import {
 
 // ISR. Every graded season × position is prerendered, including QB
 // at `/season/[season]/position/QB`.
-export const revalidate = 86400;
+export const revalidate = 604800;
 export const dynamic = "force-static";
 export const dynamicParams = true;
 

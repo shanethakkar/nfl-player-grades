@@ -6,7 +6,7 @@ import { generateTeamsIndexMetadata, TeamsIndex } from "../../_lib/teams-index";
 
 // ISR. Historical team-leaderboard seasons are prerendered so crawlers
 // and year-picker clicks hit the CDN instead of a function.
-export const revalidate = 86400;
+export const revalidate = 604800;
 export const dynamicParams = true;
 
 type PageProps = {

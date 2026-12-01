@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { CDN_CACHE_HEADERS } from "@/lib/http-cache";
 import {
   getGradedSeasons,
   getLeaderboard,
@@ -41,9 +42,12 @@ export async function GET(request: Request) {
   }
 
   const entries = await getLeaderboard(requestedSeason, position);
-  return NextResponse.json({
-    season: requestedSeason,
-    position,
-    entries,
-  });
+  return NextResponse.json(
+    {
+      season: requestedSeason,
+      position,
+      entries,
+    },
+    { headers: CDN_CACHE_HEADERS },
+  );
 }

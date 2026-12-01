@@ -10,7 +10,7 @@ import { getGradedPositions } from "@/lib/queries";
 // ISR. Latest-season leaderboards for each graded position, including
 // QB at `/position/QB` so `/?position=QB` can land here instead of
 // bouncing to `/`.
-export const revalidate = 86400;
+export const revalidate = 604800;
 export const dynamic = "force-static";
 export const dynamicParams = true;
 

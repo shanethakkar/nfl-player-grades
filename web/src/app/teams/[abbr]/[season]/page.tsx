@@ -6,7 +6,7 @@ import { generateTeamMetadata, TeamProfile } from "../../_lib/team-profile";
 
 // ISR. Every team × graded season is prerendered so year-picker
 // navigation and old `?season=` redirects are static.
-export const revalidate = 86400;
+export const revalidate = 604800;
 export const dynamicParams = true;
 
 type PageProps = {

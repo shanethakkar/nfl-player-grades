@@ -14,6 +14,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 
 import { sql } from "./db";
+import { DATA_CACHE_OPTIONS } from "./cache-config";
 import type {
   Conference,
   Division,
@@ -48,7 +49,7 @@ async function _getGradedSeasons(): Promise<number[]> {
 export const getGradedSeasons = unstable_cache(
   _getGradedSeasons,
   ["graded-seasons"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 /**
@@ -67,7 +68,7 @@ async function _getSeasonThroughWeek(season: number): Promise<number | null> {
 export const getSeasonThroughWeek = unstable_cache(
   _getSeasonThroughWeek,
   ["season-through-week"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 /**
@@ -91,7 +92,7 @@ async function _getAllTeams(): Promise<Team[]> {
 export const getAllTeams = unstable_cache(
   _getAllTeams,
   ["all-teams"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 /**
@@ -140,7 +141,7 @@ async function _getTeamGrade(
 export const getTeamGrade = unstable_cache(
   _getTeamGrade,
   ["team-grade"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 /**
@@ -167,7 +168,7 @@ async function _getTeamGradeHistory(
 export const getTeamGradeHistory = unstable_cache(
   _getTeamGradeHistory,
   ["team-grade-history"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 /**
@@ -206,7 +207,7 @@ async function _getTeamGradeComponents(
 export const getTeamGradeComponents = unstable_cache(
   _getTeamGradeComponents,
   ["team-grade-components"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 
@@ -223,7 +224,7 @@ async function _getGradedTeamSeasons(): Promise<number[]> {
 export const getGradedTeamSeasons = unstable_cache(
   _getGradedTeamSeasons,
   ["graded-team-seasons"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 /**
@@ -338,7 +339,7 @@ async function _attachTeamGradeTrend(
 export const getTeamsLeaderboard = unstable_cache(
   _getTeamsLeaderboard,
   ["teams-leaderboard"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 
@@ -365,7 +366,7 @@ async function _getTeamSeasons(teamAbbr: string): Promise<number[]> {
 export const getTeamSeasons = unstable_cache(
   _getTeamSeasons,
   ["team-seasons"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 
@@ -386,7 +387,7 @@ async function _getAllTeamSeasonParams(): Promise<{ abbr: string; season: number
 export const getAllTeamSeasonParams = unstable_cache(
   _getAllTeamSeasonParams,
   ["all-team-season-params"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 /**
@@ -413,7 +414,7 @@ async function _getTeamByAbbr(teamAbbr: string): Promise<Team | null> {
 export const getTeamByAbbr = unstable_cache(
   _getTeamByAbbr,
   ["team-by-abbr"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 /**
@@ -490,9 +491,7 @@ async function _getTeamRoster(
   }));
 }
 
-export const getTeamRoster = unstable_cache(_getTeamRoster, ["team-roster"], {
-  revalidate: 3600,
-});
+export const getTeamRoster = unstable_cache(_getTeamRoster, ["team-roster"], DATA_CACHE_OPTIONS);
 
 // ---------------------------------------------------------------------------
 // Team lineup (depth-chart starters mapped onto a canonical formation).
@@ -937,9 +936,7 @@ async function _getTeamLineup(
   };
 }
 
-export const getTeamLineup = unstable_cache(_getTeamLineup, ["team-lineup"], {
-  revalidate: 3600,
-});
+export const getTeamLineup = unstable_cache(_getTeamLineup, ["team-lineup"], DATA_CACHE_OPTIONS);
 
 /**
  * Positions with graded rows for at least one season. Used by the UI to
@@ -968,7 +965,7 @@ async function _getGradedPositions(): Promise<string[]> {
 export const getGradedPositions = unstable_cache(
   _getGradedPositions,
   ["graded-positions"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 /**
@@ -2282,19 +2279,20 @@ function coerceNullableInt(v: unknown): number | null {
 // Cached public exports
 // Wrap the internal async functions with unstable_cache so repeated requests
 // for the same player / leaderboard hit Next.js's data cache instead of the
-// DB. TTL 1 hour — grades only change when the pipeline runs (at most daily).
+// DB. TTL 7 days, tagged `grades-data` and purged by POST /api/revalidate after
+// the weekly pipeline run — grades only change when the pipeline runs.
 // ---------------------------------------------------------------------------
 
 export const getLeaderboard = unstable_cache(
   _getLeaderboard,
   ["leaderboard"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 export const getPlayerDetail = unstable_cache(
   _getPlayerDetail,
   ["player-detail-v2"],  // v2: grades carry through_week (ADR-0031)
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 
@@ -2315,7 +2313,7 @@ async function _getAllPlayerSlugs(): Promise<string[]> {
 export const getAllPlayerSlugs = unstable_cache(
   _getAllPlayerSlugs,
   ["all-player-slugs"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 /**
@@ -2337,7 +2335,7 @@ async function _getPlayerDetailBySlug(
 export const getPlayerDetailBySlug = unstable_cache(
   _getPlayerDetailBySlug,
   ["player-detail-by-slug-v2"],
-  { revalidate: 3600 },
+  DATA_CACHE_OPTIONS,
 );
 
 function coerceLeaderboardEntry(row: LeaderboardEntry): LeaderboardEntry {
