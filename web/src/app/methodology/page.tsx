@@ -28,11 +28,8 @@ import {
   type TierExample,
 } from "@/lib/methodology";
 
-// ISR — re-render the page at most once per week (and whenever the weekly
-// pipeline calls POST /api/revalidate). Underlying queries are also wrapped
-// in `unstable_cache` with the same TTL, so most visits become CDN cache
-// hits with zero server work.
-export const revalidate = 604800;
+// Static: rendered once at build time. The weekly pipeline triggers a Vercel
+// deploy hook, which rebuilds the whole site from the fresh grades.
 
 export const metadata = {
   title: "How grades work — NFL Player Grades",
@@ -433,7 +430,12 @@ function CurrentTopBlock({ data }: { data: PositionCardData }) {
           <li key={e.player_id} className="flex items-center gap-2">
             <span className="w-4 text-neutral-600">{i + 1}.</span>
             <Link
-              href={{ pathname: `/players/${e.slug}` }}
+              // OL rows are teams (their "slug" is the team abbr).
+              href={
+                data.position === "OL"
+                  ? teamHref(e.slug, data.top.season)
+                  : { pathname: `/players/${e.slug}` }
+              }
               className="text-neutral-200 hover:text-neutral-100 hover:underline"
             >
               {e.full_name}

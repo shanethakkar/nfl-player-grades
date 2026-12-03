@@ -7,30 +7,23 @@ import {
 } from "../../_lib/home";
 import { getGradedPositions } from "@/lib/queries";
 
-// ISR. Latest-season leaderboards for each graded position, including
+// Static (built once per weekly deploy, no revalidation). Latest-season leaderboards for each graded position, including
 // QB at `/position/QB` so `/?position=QB` can land here instead of
 // bouncing to `/`.
-export const revalidate = 604800;
 export const dynamic = "force-static";
-export const dynamicParams = true;
+export const dynamicParams = false;
 
 type PageProps = {
   params: Promise<{ position: string }>;
 };
 
 export async function generateStaticParams() {
-  try {
-    const graded = await getGradedPositions();
-    return POSITION_ORDER.filter((p) => graded.includes(p)).map(
-      (position) => ({ position }),
-    );
-  } catch (err) {
-    console.error(
-      "generateStaticParams for /position/[position] failed; falling back to on-demand ISR",
-      err,
-    );
-    return [];
-  }
+  // No try/catch: if the database read fails the build must fail, not ship
+  // a site with zero pages (dynamicParams is false).
+  const graded = await getGradedPositions();
+  return POSITION_ORDER.filter((p) => graded.includes(p)).map(
+    (position) => ({ position }),
+  );
 }
 
 export async function generateMetadata({

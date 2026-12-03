@@ -11,26 +11,15 @@ import { TeamLogo } from "@/components/TeamLogo";
 import { gradeColor } from "@/lib/grades";
 import { getAllPlayerSlugs, getPlayerDetailBySlug } from "@/lib/queries";
 
-// ISR. All known slugs are prerendered at build so crawler walks
-// of unique player URLs hit the CDN instead of a function. Pages
-// revalidate every 7 days as a safety net; the weekly pipeline purges them
-// via POST /api/revalidate, which is the real data cadence.
-// Unknown slugs call notFound() after a single indexed slug lookup
-// and do not load the full player-detail query.
-export const revalidate = 604800;
-export const dynamicParams = true;
+// Static (built once per weekly deploy, no revalidation). Only graded players are built (dynamicParams = false), so any other slug is
+// a plain 404 served without touching the database.
+export const dynamicParams = false;
 
 export async function generateStaticParams() {
-  try {
-    const slugs = await getAllPlayerSlugs();
-    return slugs.map((slug) => ({ slug }));
-  } catch (err) {
-    console.error(
-      "generateStaticParams for /players/[slug] failed; falling back to on-demand ISR",
-      err,
-    );
-    return [];
-  }
+  // No try/catch: if the database read fails the build must fail, not ship
+  // a site with zero pages (dynamicParams is false).
+  const slugs = await getAllPlayerSlugs();
+  return slugs.map((slug) => ({ slug }));
 }
 
 type PageProps = {

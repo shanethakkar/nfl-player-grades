@@ -197,18 +197,22 @@ function Row({ entry, rank }: { entry: TeamRosterEntry; rank: number }) {
     <tr className={rowCls}>
       <Td className="text-center text-xs text-neutral-500">{rank}</Td>
       <Td className={`sticky left-0 z-20 border-r border-neutral-800 transition-shadow duration-150 group-data-[scrolled-x=true]/tbl:shadow-[8px_0_12px_-6px_rgba(0,0,0,0.55)] ${stickyBg}`}>
-        <Link
-          href={{ pathname: `/players/${entry.slug}` }}
-          className="group/lnk inline-flex items-center gap-1 font-medium text-neutral-100 hover:text-white hover:underline"
-        >
-          <span>{entry.full_name}</span>
-          <span
-            aria-hidden
-            className="text-xs leading-none text-neutral-600 transition-all duration-150 group-hover/lnk:translate-x-0.5 group-hover/lnk:text-neutral-300"
+        {entry.slug ? (
+          <Link
+            href={{ pathname: `/players/${entry.slug}` }}
+            className="group/lnk inline-flex items-center gap-1 font-medium text-neutral-100 hover:text-white hover:underline"
           >
-            ›
-          </span>
-        </Link>
+            <span>{entry.full_name}</span>
+            <span
+              aria-hidden
+              className="text-xs leading-none text-neutral-600 transition-all duration-150 group-hover/lnk:translate-x-0.5 group-hover/lnk:text-neutral-300"
+            >
+              ›
+            </span>
+          </Link>
+        ) : (
+          <span className="font-medium text-neutral-300">{entry.full_name}</span>
+        )}
         {entry.traded_in_season && (
           <span className="ml-2 rounded border border-neutral-700 px-1.5 py-0.5 text-[10px] uppercase text-neutral-500">
             traded

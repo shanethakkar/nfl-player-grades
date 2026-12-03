@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db";
-import { CDN_CACHE_HEADERS } from "@/lib/http-cache";
 import type { Team } from "@/types";
+
+// Rendered once at build time; the site never queries the database at runtime.
+export const dynamic = "force-static";
 
 export async function GET() {
   const teams = await sql<Team[]>`
@@ -9,5 +11,5 @@ export async function GET() {
     FROM teams
     ORDER BY conference, division, name
   `;
-  return NextResponse.json(teams, { headers: CDN_CACHE_HEADERS });
+  return NextResponse.json(teams);
 }

@@ -380,18 +380,20 @@ function PlayerCardInner({
       <div className="text-[clamp(7px,0.85cqi,9px)] font-semibold uppercase tracking-wider text-neutral-500">
         {slot.slot}
       </div>
-      {slot.player_id && slot.slug ? (
+      {slot.player_id && slot.full_name ? (
         // Chevron fades in on card hover. The Link sits one level up
         // (around the whole card) so this span is just the name
         // display — no click handling here.
         <div className="inline-flex max-w-full items-center gap-0.5 text-[clamp(8px,1.05cqi,11px)] font-medium text-neutral-100 group-hover/card:text-white">
           <span className="truncate">{slot.full_name}</span>
-          <span
-            aria-hidden
-            className="text-[clamp(7px,0.85cqi,9px)] leading-none text-neutral-600 opacity-0 transition-all duration-150 group-hover/card:translate-x-0.5 group-hover/card:text-neutral-300 group-hover/card:opacity-100"
-          >
-            ›
-          </span>
+          {slot.slug && (
+            <span
+              aria-hidden
+              className="text-[clamp(7px,0.85cqi,9px)] leading-none text-neutral-600 opacity-0 transition-all duration-150 group-hover/card:translate-x-0.5 group-hover/card:text-neutral-300 group-hover/card:opacity-100"
+            >
+              ›
+            </span>
+          )}
         </div>
       ) : (
         <div className="truncate text-[clamp(8px,1.05cqi,11px)] font-medium text-neutral-500">—</div>
@@ -537,7 +539,11 @@ function MobileRow({
         {slot}
       </span>
       <div className="min-w-0 flex-1">
-        {data.player_id && data.slug ? (
+        {data.player_id && data.full_name && !data.slug ? (
+          <span className="block truncate text-sm font-medium text-neutral-300">
+            {data.full_name}
+          </span>
+        ) : data.player_id && data.slug ? (
           <Link
             href={{ pathname: `/players/${data.slug}` }}
             className="group/lnk inline-flex max-w-full items-center gap-1 truncate text-sm font-medium text-neutral-100 hover:text-white"

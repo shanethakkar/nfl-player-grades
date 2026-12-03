@@ -370,7 +370,8 @@ export type TeamLineup = {
  */
 export type TeamRosterEntry = {
   player_id: number;
-  slug: string;
+  /** Null for players without a profile page (ungraded). */
+  slug: string | null;
   full_name: string;
   /** Position as listed on the team's roster (e.g. "QB", "WR", "SAF"). */
   position_played: string;

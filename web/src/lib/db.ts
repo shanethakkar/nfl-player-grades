@@ -1,14 +1,15 @@
 /**
- * Postgres client, shared across server components and API routes.
+ * Postgres client for build-time reads.
  *
- * Uses the `postgres` package (faster than `pg` for serverless). Keep the
- * client singleton so Next.js's hot reload doesn't open a new pool per edit.
+ * The site is fully static (see `build-memo.ts`): pages are rendered during
+ * `next build`, and the deployed server must never open a database
+ * connection, because a single crawler hit would wake Neon and keep it
+ * awake. In a production runtime (anything that is not the build itself) the
+ * client therefore throws on first use instead of connecting.
  *
- * `prepare: false` is required for Neon's pooled endpoint (PgBouncer).
- * `max: 1` keeps each serverless instance to a single connection so a
- * burst of invocations cannot exhaust the pooler (the previous `max: 10`
- * correlated with CONNECT_TIMEOUT / auth-timeout errors under crawl load).
- * `idle_timeout: 20` drops idle connections quickly between invocations.
+ * Uses the `postgres` package. `prepare: false` is required for Neon's
+ * pooled endpoint (PgBouncer). `max: 1` keeps each build worker to a single
+ * connection so a many-worker build cannot exhaust the pooler.
  */
 
 import postgres from "postgres";
@@ -17,19 +18,40 @@ declare global {
   var __sql: ReturnType<typeof postgres> | undefined;
 }
 
-const connectionString = process.env.DATABASE_URL;
+const isBuild = process.env.NEXT_PHASE === "phase-production-build";
+const isProdRuntime = process.env.NODE_ENV === "production" && !isBuild;
 
-if (!connectionString) {
-  throw new Error("DATABASE_URL is not set. Copy web/.env.local.example to web/.env.local.");
-}
+function createClient(): ReturnType<typeof postgres> {
+  if (isProdRuntime) {
+    // Fail loudly rather than quietly waking the database. A real client
+    // is returned (query fragments built at module load still work), but
+    // opening a connection throws, so no query can ever reach Neon.
+    // `socket` is supported by postgres.js but missing from its typings.
+    return postgres({
+      max: 1,
+      socket: () => {
+        throw new Error(
+          "Database access is disabled at runtime: this site is static and " +
+            "reads the database only during `next build`.",
+        );
+      },
+    } as postgres.Options<Record<string, postgres.PostgresType>>);
+  }
 
-export const sql =
-  globalThis.__sql ??
-  postgres(connectionString, {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error(
+      "DATABASE_URL is not set. Copy web/.env.local.example to web/.env.local.",
+    );
+  }
+  return postgres(connectionString, {
     prepare: false,
     max: 1,
     idle_timeout: 20,
   });
+}
+
+export const sql = globalThis.__sql ?? createClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalThis.__sql = sql;

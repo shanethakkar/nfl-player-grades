@@ -10,10 +10,9 @@
 
 import "server-only";
 
-import { unstable_cache } from "next/cache";
 
 import { sql } from "./db";
-import { DATA_CACHE_OPTIONS } from "./cache-config";
+import { memoizeForBuild } from "./build-memo";
 
 export type TierExample = {
   player_id: number;
@@ -163,11 +162,7 @@ async function _getGradeTierExamples(): Promise<TierBucket[]> {
     examples: byTier.get(t.id) ?? [],
   }));
 }
-export const getGradeTierExamples = unstable_cache(
-  _getGradeTierExamples,
-  ["grade-tier-examples"],
-  DATA_CACHE_OPTIONS,
-);
+export const getGradeTierExamples = memoizeForBuild(_getGradeTierExamples);
 
 export type CurrentTopEntry = {
   player_id: number;
@@ -268,11 +263,7 @@ async function _getCurrentTopAtPosition(
     })),
   };
 }
-export const getCurrentTopAtPosition = unstable_cache(
-  _getCurrentTopAtPosition,
-  ["current-top-at-position"],
-  DATA_CACHE_OPTIONS,
-);
+export const getCurrentTopAtPosition = memoizeForBuild(_getCurrentTopAtPosition);
 
 
 /** One top-team row for the team-grades methodology blocks. */
@@ -340,8 +331,4 @@ async function _getCurrentTopTeamsByPhase(
     })),
   };
 }
-export const getCurrentTopTeamsByPhase = unstable_cache(
-  _getCurrentTopTeamsByPhase,
-  ["current-top-teams-by-phase"],
-  DATA_CACHE_OPTIONS,
-);
+export const getCurrentTopTeamsByPhase = memoizeForBuild(_getCurrentTopTeamsByPhase);
