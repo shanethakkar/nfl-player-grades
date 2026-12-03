@@ -4,29 +4,22 @@ import { getAllTeamSeasonParams } from "@/lib/queries";
 
 import { generateTeamMetadata, TeamProfile } from "../../_lib/team-profile";
 
-// ISR. Every team × graded season is prerendered so year-picker
+// Static (built once per weekly deploy, no revalidation). Every team × graded season is prerendered so year-picker
 // navigation and old `?season=` redirects are static.
-export const revalidate = 604800;
-export const dynamicParams = true;
+export const dynamicParams = false;
 
 type PageProps = {
   params: Promise<{ abbr: string; season: string }>;
 };
 
 export async function generateStaticParams() {
-  try {
-    const pairs = await getAllTeamSeasonParams();
-    return pairs.map(({ abbr, season }) => ({
-      abbr,
-      season: String(season),
-    }));
-  } catch (err) {
-    console.error(
-      "generateStaticParams for /teams/[abbr]/[season] failed; falling back to on-demand ISR",
-      err,
-    );
-    return [];
-  }
+  // No try/catch: if the database read fails the build must fail, not ship
+  // a site with zero pages (dynamicParams is false).
+  const pairs = await getAllTeamSeasonParams();
+  return pairs.map(({ abbr, season }) => ({
+    abbr,
+    season: String(season),
+  }));
 }
 
 export async function generateMetadata({

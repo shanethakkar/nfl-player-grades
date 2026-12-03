@@ -29,21 +29,24 @@ type SearchState =
 
 const MIN_QUERY_LEN = 2;
 const DEBOUNCE_MS = 150;
+const MAX_HITS = 8;
+const INDEX_URL = "/api/players/search-index";
 
 /**
  * Header autocomplete for player names.
  *
  * UX contract:
  *   - Typing fewer than 2 chars never fires a request.
- *   - Subsequent keystrokes are debounced 150ms; the in-flight request
- *     is aborted when a new one starts so we always show the latest.
+ *   - The first search downloads a static, pre-ranked index of every
+ *     graded player (built at deploy time); matching happens in the
+ *     browser, so no request ever reaches the database.
  *   - Arrow keys move highlight, Enter navigates to the highlighted
  *     hit (or the first hit if none is highlighted), Escape closes.
  *   - Clicking outside the component closes the dropdown.
  *   - Selecting a hit calls `router.push` so navigation is client-side
  *     (no full reload).
  *
- * Ranked by `best_grade DESC` server-side, so "tom brady" surfaces TB
+ * The index is ranked by `best_grade DESC`, so "tom brady" surfaces TB
  * over Brady Quinn even though Brady Quinn comes first alphabetically.
  */
 export function PlayerSearch() {
@@ -53,36 +56,49 @@ export function PlayerSearch() {
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const indexRef = useRef<Promise<Hit[]> | null>(null);
 
-  // --- Fetch with debounce + abort
+  // --- Filter the static index (downloaded once, on first use)
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < MIN_QUERY_LEN) {
       setState({ kind: "idle" });
-      abortRef.current?.abort();
       return;
     }
+    let cancelled = false;
     setState({ kind: "loading" });
     const handle = setTimeout(async () => {
-      abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
       try {
-        const res = await fetch(
-          `/api/players/search?q=${encodeURIComponent(trimmed)}`,
-          { signal: controller.signal },
-        );
-        if (!res.ok) throw new Error(`status ${res.status}`);
-        const data: { results: Hit[] } = await res.json();
-        setState({ kind: "ready", hits: data.results });
+        if (!indexRef.current) {
+          indexRef.current = fetch(INDEX_URL).then((res) => {
+            if (!res.ok) throw new Error(`status ${res.status}`);
+            return res.json().then((d: { results: Hit[] }) => d.results);
+          });
+        }
+        const all = await indexRef.current;
+        if (cancelled) return;
+        const needle = trimmed.toLowerCase();
+        // The index is pre-ranked (best grade first), so the first
+        // matches are already the best ones.
+        const hits: Hit[] = [];
+        for (const h of all) {
+          if (h.full_name.toLowerCase().includes(needle)) {
+            hits.push(h);
+            if (hits.length >= MAX_HITS) break;
+          }
+        }
+        setState({ kind: "ready", hits });
         setHighlight(0);
-      } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
+      } catch {
+        indexRef.current = null; // allow a retry on the next keystroke
+        if (cancelled) return;
         setState({ kind: "error", message: "Search failed" });
       }
     }, DEBOUNCE_MS);
-    return () => clearTimeout(handle);
+    return () => {
+      cancelled = true;
+      clearTimeout(handle);
+    };
   }, [query]);
 
   // --- Close on outside click

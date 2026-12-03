@@ -6,8 +6,10 @@ week, refuses to write anything if a source lags that week, runs every
 ingest stage, then writes all grades in one transaction. Design: ADR-0031.
 
 In season it runs on GitHub Actions (`.github/workflows/weekly.yml`, "Weekly
-grades") every Wednesday at 12:00 UTC, September through January, against
-Neon.
+grades") every Wednesday at 12:23 UTC (6:23am CST / 7:23am CDT), September through
+January, against Neon, with a same-day backup slot at 18:47 UTC that skips
+itself if the first run already succeeded. After the grades are written the
+workflow triggers a Vercel deploy hook that rebuilds the website.
 
 ## One-time setup
 
@@ -39,46 +41,40 @@ Neon.
    gh run watch --repo shanethakkar/nfl-player-grades
    ```
 
-## Website cache purge
+## Website rebuild (deploy hook)
 
-The site caches every page and database query for 7 days (`revalidate =
-604800`, `web/src/lib/cache-config.ts`) so crawlers don't keep Neon awake.
-After a weekly refresh, `POST /api/revalidate` purges those caches, which
-is how new grades appear on Wednesday.
+The website is fully static. Every page (about 3.3k: the leaderboards, team
+pages and the ~2.8k graded players) is rendered once during `next build`, and
+the deployed site never connects to the database, so Neon can scale to zero
+between weekly runs and crawler traffic is served from Vercel's CDN. New
+grades appear only when the site is rebuilt, which is the last step of the
+weekly workflow.
 
-- Needs the same random value in two places: the `REVALIDATE_SECRET`
-  repository secret (GitHub) and the `REVALIDATE_SECRET` environment
-  variable on the Vercel project (Production).
-- Vercel Firewall has a bypass rule for exactly `POST /api/revalidate` so
-  Bot Protection doesn't challenge the workflow's curl; the endpoint still
-  needs the secret.
-- To purge by hand: `curl -X POST https://nfl-grades.shanethakkar.com/api/revalidate -H "Authorization: Bearer $REVALIDATE_SECRET"`.
-- Public API responses (`/api/teams`, `/api/players/search`, `/api/grades`,
-  `/api/og/*`) also carry `s-maxage=86400, stale-while-revalidate=604800`,
-  so they can lag a purge by up to a day.
-- Add this as the last step of `.github/workflows/weekly.yml` (it must be
-  committed by someone whose token has the `workflow` scope):
+- Needs the `VERCEL_DEPLOY_HOOK` repository secret: a Vercel deploy hook
+  for the `nfl-player-grades-k1lf` project's production branch (`main`). Create
+  it in Vercel → Project → Settings → Git → Deploy Hooks (name it
+  `weekly-grades-refresh`), then:
 
-```yaml
-      - name: Refresh the website cache
-        # The site caches pages and queries for 7 days; this purges them so
-        # the new grades show up now. Needs the REVALIDATE_SECRET repository
-        # secret (same value as the REVALIDATE_SECRET env var on the Vercel
-        # project). A failure here does not undo the grades, and the site
-        # still refreshes itself within 7 days.
-        env:
-          REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
-          SITE_URL: https://nfl-grades.shanethakkar.com
-        run: |
-          if [ -z "$REVALIDATE_SECRET" ]; then
-            echo "REVALIDATE_SECRET is not set; skipping cache purge" >&2
-            exit 1
-          fi
-          curl --fail --silent --show-error --retry 3 --retry-delay 10 \
-            -X POST "$SITE_URL/api/revalidate" \
-            -H "Authorization: Bearer $REVALIDATE_SECRET"
-          echo
-```
+  ```bash
+  gh secret set VERCEL_DEPLOY_HOOK --repo shanethakkar/nfl-player-grades
+  # paste the hook URL at the prompt
+  ```
+
+  The URL is a bearer secret: anyone holding it can trigger builds (limited to
+  60 per hour). To rotate it, delete the hook in Vercel, create a new one and
+  update the secret.
+- The Vercel project needs `DATABASE_URL` available in the **Build**
+  environment (it is read only while building; the runtime guard in
+  `web/src/lib/db.ts` throws on any query after deploy).
+- A failed hook call fails the workflow; re-run it (the pipeline step is
+  idempotent) or run the rebuild by hand:
+  `curl -X POST "$VERCEL_DEPLOY_HOOK"` or Vercel → Deployments → Redeploy
+  the latest production deployment with "Use existing Build Cache" off.
+- The build fails (and the previous deployment keeps serving) if the database
+  can't be read; it never ships an empty site.
+- There is no cache purge, no `REVALIDATE_SECRET` and no `/api/revalidate`.
+  The search box uses a static `/api/players/search-index` file generated at
+  build time.
 
 ## When a run fails
 

@@ -8,33 +8,26 @@ import {
   POSITION_ORDER,
 } from "../../../../_lib/home";
 
-// ISR. Every graded season × position is prerendered, including QB
+// Static (built once per weekly deploy, no revalidation). Every graded season × position is prerendered, including QB
 // at `/season/[season]/position/QB`.
-export const revalidate = 604800;
 export const dynamic = "force-static";
-export const dynamicParams = true;
+export const dynamicParams = false;
 
 type PageProps = {
   params: Promise<{ season: string; position: string }>;
 };
 
 export async function generateStaticParams() {
-  try {
-    const [seasons, graded] = await Promise.all([
-      getGradedSeasons(),
-      getGradedPositions(),
-    ]);
-    const positions = POSITION_ORDER.filter((p) => graded.includes(p));
-    return seasons.flatMap((season) =>
-      positions.map((position) => ({ season: String(season), position })),
-    );
-  } catch (err) {
-    console.error(
-      "generateStaticParams for /season/[season]/position/[position] failed; falling back to on-demand ISR",
-      err,
-    );
-    return [];
-  }
+  // No try/catch: if the database read fails the build must fail, not ship
+  // a site with zero pages (dynamicParams is false).
+  const [seasons, graded] = await Promise.all([
+    getGradedSeasons(),
+    getGradedPositions(),
+  ]);
+  const positions = POSITION_ORDER.filter((p) => graded.includes(p));
+  return seasons.flatMap((season) =>
+    positions.map((position) => ({ season: String(season), position })),
+  );
 }
 
 export async function generateMetadata({

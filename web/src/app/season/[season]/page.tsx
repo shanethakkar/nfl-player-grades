@@ -4,26 +4,19 @@ import { getGradedSeasons } from "@/lib/queries";
 
 import { generateHomeMetadata, HomeLeaderboard } from "../../_lib/home";
 
-// ISR. Historical leaderboard seasons (default position, QB) are
+// Static (built once per weekly deploy, no revalidation). Historical leaderboard seasons (default position, QB) are
 // prerendered so year-picker clicks hit the CDN.
-export const revalidate = 604800;
-export const dynamicParams = true;
+export const dynamicParams = false;
 
 type PageProps = {
   params: Promise<{ season: string }>;
 };
 
 export async function generateStaticParams() {
-  try {
-    const seasons = await getGradedSeasons();
-    return seasons.map((season) => ({ season: String(season) }));
-  } catch (err) {
-    console.error(
-      "generateStaticParams for /season/[season] failed; falling back to on-demand ISR",
-      err,
-    );
-    return [];
-  }
+  // No try/catch: if the database read fails the build must fail, not ship
+  // a site with zero pages (dynamicParams is false).
+  const seasons = await getGradedSeasons();
+  return seasons.map((season) => ({ season: String(season) }));
 }
 
 export async function generateMetadata({

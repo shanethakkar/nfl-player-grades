@@ -4,7 +4,7 @@ import type { Route } from "next";
  * Canonical team-profile and team-leaderboard hrefs.
  *
  * Season lives in the path so these pages can be statically prerendered
- * and ISR'd. `/teams/[abbr]` and `/teams` are the latest season; an
+ * (rebuilt weekly). `/teams/[abbr]` and `/teams` are the latest season; an
  * explicit year is `/teams/[abbr]/[season]` and `/teams/season/[season]`.
  * Old `?season=` links are redirected in next.config.mjs.
  */
@@ -20,7 +20,7 @@ export function teamsIndexHref(season?: number | null): Route {
 
 /**
  * Canonical player-leaderboard hrefs. Season and position live in the
- * path so `/` can be statically prerendered and ISR'd. `/` is the
+ * path so `/` can be statically prerendered (rebuilt weekly). `/` is the
  * latest season + QB; other combinations are `/season/[season]`,
  * `/position/[position]`, and `/season/[season]/position/[position]`.
  * Old `?season=` / `?position=` links are redirected in next.config.mjs.

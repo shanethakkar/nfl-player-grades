@@ -130,7 +130,7 @@ Speed: ~5× faster than full `grade` on a single season (TE 2024: 1.30s full vs 
 
 ## What this workflow does NOT do
 
-- **Does not invalidate the web cache.** `getLeaderboard` and `getPlayerDetail` use `unstable_cache({ revalidate: 3600 })`. After a regrade, users see stale grades for up to an hour unless they hard-refresh. There's a queued task to add cache-bust webhook integration; until then, communicate the 1-hour staleness.
+- **Does not rebuild the website.** The site is static and only reads grades at build time (`next build`). After a regrade, trigger a production rebuild (the Vercel deploy hook, or Redeploy in Vercel) or users keep seeing the old grades until the next weekly rebuild; see `docs/weekly-refresh.md`.
 - **Does not handle TE blocking-weight redistribution** unless the weight is in both dicts. If you change a weight that only exists in `TE_V1_WEIGHTS` (like `te_target_earn_rate`), blocking-tier TEs won't see that change — matches production behavior. If you want to change blocking weights too, edit `TE_V1_BLOCKING_WEIGHTS` and re-run sync.
 - **Does not auto-update ADRs or research notes.** Those still need hand-written rationale — that's the *why* of the change, which is the part worth documenting. Use the ADR revision history pattern (see ADR-0014 v1.2 for a recent example).
 - **Does not handle a new component or removed component.** Those need a real grader code change (Python SQL, raw_value_cols, etc.). Use the full `grade` path.

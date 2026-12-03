@@ -11,10 +11,9 @@
 
 import "server-only";
 
-import { unstable_cache } from "next/cache";
 
 import { sql } from "./db";
-import { DATA_CACHE_OPTIONS } from "./cache-config";
+import { memoizeForBuild } from "./build-memo";
 import type {
   Conference,
   Division,
@@ -46,11 +45,7 @@ async function _getGradedSeasons(): Promise<number[]> {
   `;
   return rows.map((r) => Number(r.season));
 }
-export const getGradedSeasons = unstable_cache(
-  _getGradedSeasons,
-  ["graded-seasons"],
-  DATA_CACHE_OPTIONS,
-);
+export const getGradedSeasons = memoizeForBuild(_getGradedSeasons);
 
 /**
  * The week a season's grades run through if the season is still in
@@ -65,11 +60,7 @@ async function _getSeasonThroughWeek(season: number): Promise<number | null> {
   const week = rows[0]?.through_week;
   return week == null ? null : Number(week);
 }
-export const getSeasonThroughWeek = unstable_cache(
-  _getSeasonThroughWeek,
-  ["season-through-week"],
-  DATA_CACHE_OPTIONS,
-);
+export const getSeasonThroughWeek = memoizeForBuild(_getSeasonThroughWeek);
 
 /**
  * All 32 teams, ordered by conference → division → name. Used by the
@@ -89,11 +80,7 @@ async function _getAllTeams(): Promise<Team[]> {
     division: r.division as Division,
   }));
 }
-export const getAllTeams = unstable_cache(
-  _getAllTeams,
-  ["all-teams"],
-  DATA_CACHE_OPTIONS,
-);
+export const getAllTeams = memoizeForBuild(_getAllTeams);
 
 /**
  * Per-team-season aggregate grade (Overall + Offense/Defense/ST). Used
@@ -138,11 +125,7 @@ async function _getTeamGrade(
     st_percentile: row.st_percentile == null ? null : Number(row.st_percentile),
   };
 }
-export const getTeamGrade = unstable_cache(
-  _getTeamGrade,
-  ["team-grade"],
-  DATA_CACHE_OPTIONS,
-);
+export const getTeamGrade = memoizeForBuild(_getTeamGrade);
 
 /**
  * Full overall-grade history for a team — one row per completed season the
@@ -165,11 +148,7 @@ async function _getTeamGradeHistory(
     overall_grade: Number(r.overall_grade),
   }));
 }
-export const getTeamGradeHistory = unstable_cache(
-  _getTeamGradeHistory,
-  ["team-grade-history"],
-  DATA_CACHE_OPTIONS,
-);
+export const getTeamGradeHistory = memoizeForBuild(_getTeamGradeHistory);
 
 /**
  * One row per (phase, position) that fed the team grade. Ordered:
@@ -204,11 +183,7 @@ async function _getTeamGradeComponents(
     total_snaps: Number(r.total_snaps),
   }));
 }
-export const getTeamGradeComponents = unstable_cache(
-  _getTeamGradeComponents,
-  ["team-grade-components"],
-  DATA_CACHE_OPTIONS,
-);
+export const getTeamGradeComponents = memoizeForBuild(_getTeamGradeComponents);
 
 
 /**
@@ -221,11 +196,7 @@ async function _getGradedTeamSeasons(): Promise<number[]> {
   `;
   return rows.map((r) => Number(r.season));
 }
-export const getGradedTeamSeasons = unstable_cache(
-  _getGradedTeamSeasons,
-  ["graded-team-seasons"],
-  DATA_CACHE_OPTIONS,
-);
+export const getGradedTeamSeasons = memoizeForBuild(_getGradedTeamSeasons);
 
 /**
  * Full /teams leaderboard for a given season: every team with its
@@ -336,11 +307,7 @@ async function _attachTeamGradeTrend(
     gradeTrend: trend.get(e.team_id) ?? [],
   }));
 }
-export const getTeamsLeaderboard = unstable_cache(
-  _getTeamsLeaderboard,
-  ["teams-leaderboard"],
-  DATA_CACHE_OPTIONS,
-);
+export const getTeamsLeaderboard = memoizeForBuild(_getTeamsLeaderboard);
 
 
 /**
@@ -363,11 +330,7 @@ async function _getTeamSeasons(teamAbbr: string): Promise<number[]> {
   `;
   return rows.map((r) => Number(r.season));
 }
-export const getTeamSeasons = unstable_cache(
-  _getTeamSeasons,
-  ["team-seasons"],
-  DATA_CACHE_OPTIONS,
-);
+export const getTeamSeasons = memoizeForBuild(_getTeamSeasons);
 
 
 /**
@@ -384,11 +347,7 @@ async function _getAllTeamSeasonParams(): Promise<{ abbr: string; season: number
   `;
   return rows.map((r) => ({ abbr: r.abbr, season: Number(r.season) }));
 }
-export const getAllTeamSeasonParams = unstable_cache(
-  _getAllTeamSeasonParams,
-  ["all-team-season-params"],
-  DATA_CACHE_OPTIONS,
-);
+export const getAllTeamSeasonParams = memoizeForBuild(_getAllTeamSeasonParams);
 
 /**
  * Minimal team metadata for the header on /teams/[abbr]. Returns null
@@ -411,11 +370,7 @@ async function _getTeamByAbbr(teamAbbr: string): Promise<Team | null> {
     division: row.division as Division,
   };
 }
-export const getTeamByAbbr = unstable_cache(
-  _getTeamByAbbr,
-  ["team-by-abbr"],
-  DATA_CACHE_OPTIONS,
-);
+export const getTeamByAbbr = memoizeForBuild(_getTeamByAbbr);
 
 /**
  * Every player who appears in player_seasons for (teamAbbr, season),
@@ -491,7 +446,10 @@ async function _getTeamRoster(
   }));
 }
 
-export const getTeamRoster = unstable_cache(_getTeamRoster, ["team-roster"], DATA_CACHE_OPTIONS);
+export const getTeamRoster = memoizeForBuild(
+  async (...args: Parameters<typeof _getTeamRoster>) =>
+    nullUngradedSlugs(await _getTeamRoster(...args), await getAllPlayerSlugSet()),
+);
 
 // ---------------------------------------------------------------------------
 // Team lineup (depth-chart starters mapped onto a canonical formation).
@@ -936,7 +894,10 @@ async function _getTeamLineup(
   };
 }
 
-export const getTeamLineup = unstable_cache(_getTeamLineup, ["team-lineup"], DATA_CACHE_OPTIONS);
+export const getTeamLineup = memoizeForBuild(
+  async (...args: Parameters<typeof _getTeamLineup>) =>
+    nullUngradedSlugs(await _getTeamLineup(...args), await getAllPlayerSlugSet()),
+);
 
 /**
  * Positions with graded rows for at least one season. Used by the UI to
@@ -962,11 +923,7 @@ async function _getGradedPositions(): Promise<string[]> {
   }
   return positions;
 }
-export const getGradedPositions = unstable_cache(
-  _getGradedPositions,
-  ["graded-positions"],
-  DATA_CACHE_OPTIONS,
-);
+export const getGradedPositions = memoizeForBuild(_getGradedPositions);
 
 /**
  * Attach a `gradeTrend` array (last N qualifying seasons) to each entry
@@ -1846,13 +1803,17 @@ export type PlayerSearchHit = {
   latest_season: number;
 };
 
-export async function searchPlayers(
-  q: string,
-  limit = 8,
-): Promise<PlayerSearchHit[]> {
-  const trimmed = q.trim();
-  if (trimmed.length < 2) return [];
-  const pattern = `%${trimmed.replace(/[%_]/g, "\\$&")}%`;
+/**
+ * Every graded player, ranked for the header autocomplete. The site is
+ * static, so there is no search endpoint hitting the database: this list
+ * is built once at build time, emitted as a static JSON file
+ * (`/api/players/search-index`), and filtered in the browser.
+ *
+ * Order: best grade DESC, latest season DESC, name ASC, so "tom brady"
+ * still surfaces TB over Brady Quinn. Team comes from the player's most
+ * recent graded season.
+ */
+async function _getPlayerSearchIndex(): Promise<PlayerSearchHit[]> {
   const rows = await sql<
     {
       player_id: number;
@@ -1864,17 +1825,16 @@ export async function searchPlayers(
       latest_season: number;
     }[]
   >`
-    WITH matches AS (
+    WITH ranked AS (
       SELECT
         p.player_id,
         p.full_name,
         p.slug,
         sg.position,
-        sg.season,
-        sg.composite_grade,
+        sg.team_abbr,
         ROW_NUMBER() OVER (
           PARTITION BY p.player_id
-          ORDER BY sg.season DESC
+          ORDER BY sg.season DESC, sg.through_week DESC NULLS FIRST
         ) AS recency_rank,
         -- Best completed season; a player with only a Provisional season
         -- (a rookie in season) falls back to it.
@@ -1886,35 +1846,12 @@ export async function searchPlayers(
         MAX(sg.season) OVER (PARTITION BY p.player_id) AS latest_season
       FROM players p
       JOIN season_grades sg ON sg.player_id = p.player_id
-      WHERE p.full_name ILIKE ${pattern} ESCAPE '\\'
+      WHERE p.slug IS NOT NULL AND p.slug <> ''
     )
-    SELECT
-      m.player_id,
-      m.slug,
-      m.full_name,
-      m.position,
-      m.best_grade,
-      m.latest_season,
-      team_lookup.team_abbr
-    FROM matches m
-    JOIN players p ON p.player_id = m.player_id
-    LEFT JOIN LATERAL (
-      SELECT pl.posteam AS team_abbr
-      FROM plays pl
-      WHERE pl.season = m.latest_season
-        AND pl.posteam IS NOT NULL
-        AND (
-             pl.passer_player_id   = p.gsis_id
-          OR pl.rusher_player_id   = p.gsis_id
-          OR pl.receiver_player_id = p.gsis_id
-        )
-      GROUP BY pl.posteam
-      ORDER BY COUNT(*) DESC
-      LIMIT 1
-    ) team_lookup ON TRUE
-    WHERE m.recency_rank = 1
-    ORDER BY m.best_grade DESC, m.latest_season DESC, m.full_name ASC
-    LIMIT ${limit}
+    SELECT player_id, slug, full_name, position, team_abbr, best_grade, latest_season
+    FROM ranked
+    WHERE recency_rank = 1
+    ORDER BY best_grade DESC, latest_season DESC, full_name ASC
   `;
   return rows.map((r) => ({
     player_id: Number(r.player_id),
@@ -1926,6 +1863,7 @@ export async function searchPlayers(
     latest_season: Number(r.latest_season),
   }));
 }
+export const getPlayerSearchIndex = memoizeForBuild(_getPlayerSearchIndex);
 
 /**
  * Player detail: metadata + every season grade they have + each grade's
@@ -2277,44 +2215,64 @@ function coerceNullableInt(v: unknown): number | null {
 
 // ---------------------------------------------------------------------------
 // Cached public exports
-// Wrap the internal async functions with unstable_cache so repeated requests
-// for the same player / leaderboard hit Next.js's data cache instead of the
-// DB. TTL 7 days, tagged `grades-data` and purged by POST /api/revalidate after
-// the weekly pipeline run — grades only change when the pipeline runs.
+// Build-time memoized exports. The site is fully static and rebuilt after
+// each weekly pipeline run (deploy hook), so these only ever execute during
+// `next build`; the memo just stops pages that share a query from repeating
+// it. See `build-memo.ts`.
 // ---------------------------------------------------------------------------
 
-export const getLeaderboard = unstable_cache(
-  _getLeaderboard,
-  ["leaderboard"],
-  DATA_CACHE_OPTIONS,
-);
+export const getLeaderboard = memoizeForBuild(_getLeaderboard);
 
-export const getPlayerDetail = unstable_cache(
-  _getPlayerDetail,
-  ["player-detail-v2"],  // v2: grades carry through_week (ADR-0031)
-  DATA_CACHE_OPTIONS,
-);
+export const getPlayerDetail = memoizeForBuild(_getPlayerDetail);
 
 
 /**
- * Every player slug used by `generateStaticParams` on `/players/[slug]`.
- * Unknown slugs never reach this list; the page 404s after a single
- * indexed lookup and does not load the full player detail.
+ * Every graded player's slug, used by `generateStaticParams` on
+ * `/players/[slug]`. Only players with at least one `season_grades` row
+ * have a profile (the page 404s for anyone else), so the ~7k ungraded
+ * `players` rows are never built.
  */
 async function _getAllPlayerSlugs(): Promise<string[]> {
   const rows = await sql<{ slug: string }[]>`
-    SELECT slug
-    FROM players
-    WHERE slug IS NOT NULL AND slug <> ''
-    ORDER BY slug
+    SELECT DISTINCT p.slug
+    FROM players p
+    JOIN season_grades sg ON sg.player_id = p.player_id
+    WHERE p.slug IS NOT NULL AND p.slug <> ''
+    ORDER BY p.slug
   `;
   return rows.map((r) => r.slug);
 }
-export const getAllPlayerSlugs = unstable_cache(
-  _getAllPlayerSlugs,
-  ["all-player-slugs"],
-  DATA_CACHE_OPTIONS,
-);
+export const getAllPlayerSlugs = memoizeForBuild(_getAllPlayerSlugs);
+
+let gradedSlugSet: Promise<Set<string>> | null = null;
+/** Set of slugs that have a built profile page (graded players only). */
+function getAllPlayerSlugSet(): Promise<Set<string>> {
+  gradedSlugSet ??= getAllPlayerSlugs().then((slugs) => new Set(slugs));
+  return gradedSlugSet;
+}
+
+/**
+ * Only graded players get a profile page (the site is static and
+ * `dynamicParams` is false), so rosters and lineups must not link to anyone
+ * else: their `slug` is nulled and the UI renders the name without a link.
+ * Walks the structure, touching any `{ player_id, slug }` object.
+ */
+function nullUngradedSlugs<T>(value: T, graded: Set<string>): T {
+  if (Array.isArray(value)) {
+    return value.map((v) => nullUngradedSlugs(v, graded)) as unknown as T;
+  }
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = nullUngradedSlugs(v, graded);
+    }
+    if ("player_id" in out && typeof out.slug === "string" && !graded.has(out.slug)) {
+      out.slug = null;
+    }
+    return out as T;
+  }
+  return value;
+}
 
 /**
  * Slug-based lookup for the player profile route. Resolves the slug
@@ -2332,11 +2290,7 @@ async function _getPlayerDetailBySlug(
   return _getPlayerDetail(Number(id));
 }
 
-export const getPlayerDetailBySlug = unstable_cache(
-  _getPlayerDetailBySlug,
-  ["player-detail-by-slug-v2"],
-  DATA_CACHE_OPTIONS,
-);
+export const getPlayerDetailBySlug = memoizeForBuild(_getPlayerDetailBySlug);
 
 function coerceLeaderboardEntry(row: LeaderboardEntry): LeaderboardEntry {
   return {

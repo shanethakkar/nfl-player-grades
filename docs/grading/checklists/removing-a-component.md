@@ -55,10 +55,7 @@ WHERE season = :season AND component_name LIKE 'pos_%'
    python pipeline/scripts/sync_weights_to_web.py
    ```
 
-7. **Bust the cache.** `getPlayerDetail` and `getLeaderboard` are wrapped in `unstable_cache` with `revalidate: 3600`. After re-grading, users will still see stale data for up to an hour. Either:
-   - Tell the user to hard-refresh (Ctrl+Shift+R) — instant fix.
-   - Or wait 1 hour for revalidation.
-   - Or temporarily shorten the revalidate window before a planned formula change.
+7. **Rebuild the site.** The website is static and only reads grades during `next build`. After re-grading, trigger a production rebuild (`curl -X POST "$VERCEL_DEPLOY_HOOK"`, or Vercel → Deployments → Redeploy) or users keep seeing the old grades until the next weekly rebuild. See `docs/weekly-refresh.md`.
 
 8. **Update the ADR's Revision History section** explaining what changed and why (use the WR v1.1 and RB v1.1 entries as templates).
 

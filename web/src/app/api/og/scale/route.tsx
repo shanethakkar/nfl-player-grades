@@ -1,5 +1,4 @@
 import { ImageResponse } from "next/og";
-import { CDN_CACHE_HEADERS } from "@/lib/http-cache";
 
 import { sql } from "@/lib/db";
 import {
@@ -17,6 +16,8 @@ import {
 } from "../_lib";
 
 export const runtime = "nodejs";
+// Rendered once at build time; never at request time.
+export const dynamic = "force-static";
 
 type ScalePin = {
   player_id: number;
@@ -204,7 +205,7 @@ export async function GET() {
         </div>
       </div>
     ),
-    { width: 1200, height: 630, headers: CDN_CACHE_HEADERS },
+    { width: 1200, height: 630 },
   );
 }
 
