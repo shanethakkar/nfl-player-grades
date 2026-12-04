@@ -7,15 +7,31 @@
 # previous week's grades in place: `nflgrades weekly` writes nothing if a
 # source lags, and writes every grade in one transaction.
 #
-# Needs the DATABASE_URL repository secret: Neon's *direct* endpoint (the
-# host without "-pooler"), with sslmode=require. See docs/weekly-refresh.md.
+# The website is fully static: after the grades are written, the last step
+# calls a Vercel deploy hook, which rebuilds and redeploys the site from the
+# new data. The site never queries Neon at runtime, so Neon can scale to zero
+# between weekly runs. If the hook call fails the job fails.
+#
+# Two schedule slots, both off the top of the hour (GitHub delays or drops
+# top-of-hour crons under load). The second is a same-day backup: it exits
+# early if a run of this workflow already succeeded today (UTC), so a healthy
+# Wednesday does the work once.
+#
+# Needs these repository secrets (see docs/weekly-refresh.md):
+#   DATABASE_URL         Neon's *direct* endpoint (the host without
+#                        "-pooler"), with sslmode=require.
+#   VERCEL_DEPLOY_HOOK   the production deploy hook URL for the website.
 
 name: Weekly grades
 
 on:
   schedule:
-    # Wednesdays 12:00 UTC (8am EDT / 7am EST), September through January.
-    - cron: "0 12 * 9-12,1 3"
+    # Primary: Wednesdays 12:23 UTC (6:23am CST / 7:23am CDT), September
+    # through January.
+    - cron: "23 12 * 9-12,1 3"
+    # Backup: same day, 18:47 UTC (12:47pm CST / 1:47pm CDT). Skips itself
+    # if the primary (or a manual run) already succeeded today.
+    - cron: "47 18 * 9-12,1 3"
   workflow_dispatch:
     inputs:
       season:
@@ -36,22 +52,44 @@ jobs:
   weekly:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read   # the backup slot lists today's earlier runs
     defaults:
       run:
         working-directory: pipeline
     steps:
+      - name: Skip the backup slot if today's run already succeeded
+        id: gate
+        if: github.event_name == 'schedule' && github.event.schedule == '47 18 * 9-12,1 3'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          today=$(date -u +%F)
+          n=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/weekly.yml/runs" \
+            -f status=success -f created=">=$today" -f per_page=1 --jq '.total_count')
+          if [ "$n" -gt 0 ]; then
+            echo "A run already succeeded today ($today UTC); nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.gate.outputs.skip != 'true'
 
       - uses: astral-sh/setup-uv@v6
+        if: steps.gate.outputs.skip != 'true'
         with:
           python-version: "3.13"
 
       - name: Install pipeline
+        if: steps.gate.outputs.skip != 'true'
         # uv installs the project itself in editable mode.
         run: uv sync --extra ingest --locked
 
       - name: Resolve season
         id: season
+        if: steps.gate.outputs.skip != 'true'
         env:
           INPUT_SEASON: ${{ inputs.season }}
         run: |
@@ -70,6 +108,7 @@ jobs:
           echo "season=$season" >> "$GITHUB_OUTPUT"
 
       - name: Refresh season ${{ steps.season.outputs.season }}
+        if: steps.gate.outputs.skip != 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           # Fresh runner, fresh data: no cache is restored or saved.
@@ -77,3 +116,21 @@ jobs:
           SEASON: ${{ steps.season.outputs.season }}
           ALLOW_NGS_AHEAD: ${{ inputs.allow_ngs_ahead && '--allow-ngs-ahead' || '' }}
         run: uv run --locked nflgrades weekly --season "$SEASON" $ALLOW_NGS_AHEAD
+
+      - name: Rebuild the website
+        if: steps.gate.outputs.skip != 'true'
+        working-directory: .
+        # Triggers a production build on Vercel, which re-renders every page
+        # from the grades just written. A failed call fails the job (GitHub
+        # emails the owner); re-run the workflow to retry. The previous
+        # build keeps serving until the new one is ready.
+        env:
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$VERCEL_DEPLOY_HOOK" ]; then
+            echo "VERCEL_DEPLOY_HOOK is not set; the site was not rebuilt" >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 3 --retry-delay 10 \
+            --retry-all-errors -X POST "$VERCEL_DEPLOY_HOOK"
+          echo
