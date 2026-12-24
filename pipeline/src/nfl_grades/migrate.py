@@ -45,7 +45,16 @@ class MigrationModifiedError(RuntimeError):
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    """Hash with Unix line endings, whatever the checkout uses."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def _is_unchanged(path: Path, stored: str) -> bool:
+    """Whether a file is the one that was applied. Hashes recorded from a
+    Windows checkout were taken with CRLF line endings."""
+    lf = path.read_bytes().replace(b"\r\n", b"\n")
+    crlf = hashlib.sha256(lf.replace(b"\n", b"\r\n")).hexdigest()
+    return stored in (_sha256(path), crlf)
 
 
 def _list_migrations() -> list[Path]:
@@ -73,12 +82,11 @@ def run(seeds: bool = False, dry_run: bool = False) -> int:
 
     pending: list[Path] = []
     for path in _list_migrations():
-        digest = _sha256(path)
         if path.name in applied:
-            if applied[path.name] != digest:
+            if not _is_unchanged(path, applied[path.name]):
                 raise MigrationModifiedError(
                     f"{path.name} was modified after being applied "
-                    f"(stored sha={applied[path.name]}, file sha={digest}). "
+                    f"(stored sha={applied[path.name]}, file sha={_sha256(path)}). "
                     "Forward-only: ship a new migration."
                 )
             continue
