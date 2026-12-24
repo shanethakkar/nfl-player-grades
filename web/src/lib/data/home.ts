@@ -21,7 +21,7 @@ export const getLeaders = memoizeForBuild(
 export type Mover = Person & { position: string; before: number; now: number };
 
 /**
- * Biggest changes in Overall among players ranked in both seasons. Overall,
+ * Biggest changes in Overall among players who played enough in both seasons. Overall,
  * not season grades: a season grade can jump on luck alone.
  */
 export const getMovers = memoizeForBuild(

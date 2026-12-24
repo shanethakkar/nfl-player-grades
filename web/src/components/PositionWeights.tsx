@@ -51,7 +51,7 @@ export function PositionWeights() {
         <p className="mt-4 text-[15px] text-soft">
           {key === "OL"
             ? "Graded as a unit, because no public data separates the five blockers."
-            : `Ranked with at least ${info.minimum} over a full season, and fewer while a season is in progress.`}
+            : `Ranked for a season with at least ${info.minimum}, and fewer while a season is in progress.`}
         </p>
       </div>
     </div>

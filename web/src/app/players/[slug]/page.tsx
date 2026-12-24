@@ -108,16 +108,10 @@ export default async function PlayerPage({ params }: Props) {
                 <Grade value={now.rating} className="mt-1 block text-[104px] sm:text-[132px]" />
               </div>
               <p className="pb-3 text-right text-soft">
-                {now.ratingRank ? (
-                  <>
-                    <span className="block text-[24px] font-semibold leading-tight text-ink">
-                      {ordinal(now.ratingRank)}
-                    </span>
-                    of {now.field} {info.many.toLowerCase()}
-                  </>
-                ) : (
-                  "Not ranked"
-                )}
+                <span className="block text-[24px] font-semibold leading-tight text-ink">
+                  {ordinal(now.ratingRank!)}
+                </span>
+                of {now.ratingField} {info.many.toLowerCase()}
               </p>
             </div>
             <div className="mt-5">

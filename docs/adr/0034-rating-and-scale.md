@@ -40,6 +40,11 @@ Every season has its own Rating, built only from that season and the ones
 before it. A player is rated if he was Qualified this season or last, and
 ranked if he is Qualified this season.
 
+*Changed 2026-12-24:* the site ranks everyone with a Rating, so a star who has
+missed time keeps his place on the Overall lists. `player_ratings.ranked`
+still means Qualified this season and only limits season grades and the
+"Biggest changes" list.
+
 ## Consequences
 
 - Asked to predict the next season's grade for 2023 to 2025, the Rating

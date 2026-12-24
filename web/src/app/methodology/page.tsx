@@ -50,7 +50,8 @@ export default function MethodologyPage() {
           <p>
             Overall is the best estimate of how good he is right now. It uses up to four seasons, counts
             recent ones more, and trusts a full season more than a partial one. A player with little on record
-            starts near 75 and moves as the evidence builds.
+            starts near 75 and moves as the evidence builds. A regular keeps his overall through a season he mostly
+            misses.
           </p>
           <p>
             Each overall comes with a likely range. About two times in three, his true level should fall inside it. A

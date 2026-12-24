@@ -16,7 +16,9 @@ export type BoardRow = Person & {
   high: number | null;
   /** This season's grade on its own. */
   grade: number;
-  /** Has played enough this season to be ranked. */
+  /** Too few snaps this season for a ranked season grade. */
+  limited: boolean;
+  /** Has a place on this board. Overall keeps a player who has missed time. */
   ranked: boolean;
   rank: number | null;
   box: Record<string, number | null>;
@@ -71,6 +73,7 @@ async function lineBoard(season: number): Promise<BoardRow[]> {
       low: null,
       high: null,
       grade: Number(r.composite_grade),
+      limited: !r.qualified,
       ranked: r.qualified,
       rank: null,
       box: {
@@ -110,7 +113,8 @@ export const getBoard = memoizeForBuild(
         low: num(r.rating_low),
         high: num(r.rating_high),
         grade: Number(r.composite_grade),
-        ranked: r.qualified,
+        limited: !r.qualified,
+        ranked: by === "rating" ? r.rating != null : r.qualified,
         rank: null,
         box: toBox(position, r.box),
         stats: toStats(position, r.components ?? []),

@@ -80,13 +80,15 @@ export function Board({
     () => (position ? statColumns(position, advanced) : []),
     [position, advanced],
   );
-  const limited = rows.filter((r) => !r.ranked).length;
+  const unranked = rows.filter((r) => !r.ranked).length;
 
   const shown = useMemo(() => {
     const column = [lead, ...stats].find((c) => c.key === sort.key) ?? lead;
     return rows
       .filter((r) => showAll || r.ranked)
       .sort((a, b) => {
+        // A stat from a handful of snaps doesn't belong at the top of a list.
+        if (column !== lead && a.limited !== b.limited) return Number(a.limited) - Number(b.limited);
         const x = column.get(a);
         const y = column.get(b);
         if (x == null || y == null) return Number(x == null) - Number(y == null);
@@ -213,7 +215,7 @@ export function Board({
                         : [r.position && positionInfo(r.position).tab, r.team && nickname(r.team)]
                             .filter(Boolean)
                             .join(", ")}
-                      {!r.ranked && ", limited snaps"}
+                      {r.limited && ", limited snaps"}
                     </span>
                   </div>
                 </div>
@@ -247,9 +249,9 @@ export function Board({
         </tbody>
       </table>
 
-      {limited > 0 && (
+      {unranked > 0 && (
         <button type="button" onClick={() => setShowAll((v) => !v)} className="control mt-6">
-          {showAll ? "Hide" : "Show"} {limited} players with limited snaps
+          {showAll ? "Hide" : "Show"} {unranked} players with limited snaps
         </button>
       )}
     </div>

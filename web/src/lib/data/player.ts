@@ -21,7 +21,9 @@ export type PlayerSeason = {
   low: number | null;
   high: number | null;
   ratingRank: number | null;
-  /** Ranked players at the position that season. */
+  /** Players with an Overall at the position that season. */
+  ratingField: number;
+  /** Players with a ranked season grade at the position that season. */
   field: number;
   /** Seasons the rating rests on. */
   box: Record<string, number | null>;
@@ -98,7 +100,7 @@ export const getPlayer = memoizeForBuild(async (slug: string): Promise<PlayerPro
   const [rows, peers] = await Promise.all([
     sql`
       SELECT sg.season, sg.position, ${teamOf()} AS team, sg.composite_grade, sg.qualified,
-             sg.through_week, r.rating, r.rating_low, r.rating_high, r.rating_z, r.ranked,
+             sg.through_week, r.rating, r.rating_low, r.rating_high, r.rating_z,
              ${HAS_BOX} AS box,
              (SELECT count(*) FROM season_grades x
                WHERE x.season = sg.season AND x.position = sg.position AND x.qualified) AS field,
@@ -106,8 +108,10 @@ export const getPlayer = memoizeForBuild(async (slug: string): Promise<PlayerPro
                WHERE x.season = sg.season AND x.position = sg.position AND x.qualified
                  AND x.composite_grade > sg.composite_grade) AS better_grades,
              (SELECT count(*) FROM player_ratings x
-               WHERE x.season = sg.season AND x.position = sg.position AND x.ranked
+               WHERE x.season = sg.season AND x.position = sg.position
                  AND x.rating > r.rating) AS better_ratings,
+             (SELECT count(*) FROM player_ratings x
+               WHERE x.season = sg.season AND x.position = sg.position) AS rating_field,
              (SELECT jsonb_agg(jsonb_build_object('name', c.component_name, 'raw', c.raw_value, 'z', c.z_score))
                 FROM stat_components c
                WHERE c.player_id = sg.player_id AND c.season = sg.season AND c.used_in_composite) AS components
@@ -134,7 +138,8 @@ export const getPlayer = memoizeForBuild(async (slug: string): Promise<PlayerPro
       rating: num(r.rating),
       low: num(r.rating_low),
       high: num(r.rating_high),
-      ratingRank: r.ranked ? Number(r.better_ratings) + 1 : null,
+      ratingRank: r.rating == null ? null : Number(r.better_ratings) + 1,
+      ratingField: Number(r.rating_field),
       field: Number(r.field),
       box: toBox(r.position, r.box),
       stats: Object.fromEntries(
