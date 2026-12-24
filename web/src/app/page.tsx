@@ -52,15 +52,13 @@ export default async function HomePage() {
                   logoSize={72}
                   className="aspect-[5/4] w-full"
                 />
-                <span className="flex items-end justify-between gap-2 p-2.5 sm:p-3.5">
-                  <span className="min-w-0">
-                    <span className="block text-[13px] leading-tight text-soft">{position(key).tab}</span>
-                    <span className="block truncate font-medium leading-snug">
-                      <span className="max-sm:hidden">{p.name.length > 14 ? initial(p.name) : p.name}</span>
-                      <span className="text-[14px] sm:hidden">{lastName(p.name)}</span>
-                    </span>
+                <span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 p-2.5 sm:p-3.5">
+                  <span className="text-[13px] leading-tight text-soft">{position(key).tab}</span>
+                  <Grade value={p.rating} className="text-[22px] sm:row-span-2 sm:text-[32px]" />
+                  <span className="truncate font-medium leading-snug max-sm:col-span-2 max-sm:mt-1">
+                    <span className="max-sm:hidden">{p.name.length > 14 ? initial(p.name) : p.name}</span>
+                    <span className="text-[14px] sm:hidden">{lastName(p.name)}</span>
                   </span>
-                  <Grade value={p.rating} className="text-[22px] sm:text-[32px]" />
                 </span>
               </Link>
             </li>
