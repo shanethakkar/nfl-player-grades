@@ -293,7 +293,7 @@ def ingest_defensive_stats(season: int, refresh: bool) -> None:
               help="Only this player. Repeat for more; overrides --position.")
 @click.option("--limit", type=int, default=None, help="Draw at most this many.")
 @click.option("--force", is_flag=True, default=False,
-              help="Draw again even if the portrait already exists.")
+              help="Draw again even if the portrait exists. Needs --gsis-id or --position.")
 @click.option("--seed", type=int, default=99, show_default=True,
               help="Change it to redraw a portrait that came out badly.")
 @click.option("--per-minute", type=int, default=5, show_default=True,

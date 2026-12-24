@@ -13,8 +13,8 @@ A player who already has a portrait in his current jersey is skipped, so a
 rerun only draws who is new or has changed teams. A portrait costs about half
 a cent.
 
-Check new portraits by eye: the background remover sometimes leaves blocks
-behind. Draw those again with `--gsis-id ... --force --seed <another number>`.
+Check new portraits by eye, above all the ones it warns about, and draw bad
+ones again with `--gsis-id ... --force --seed <another number>`.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ import json
 import logging
 import threading
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -275,7 +276,28 @@ def _download(url: str) -> bytes:
         return resp.read()
 
 
-def _run_model(model: str, inputs: dict[str, object]) -> str:
+class _Pace:
+    """Spaces new requests out evenly across threads."""
+
+    def __init__(self, per_minute: int) -> None:
+        self._gap = 60 / per_minute
+        self._lock = threading.Lock()
+        self._next = 0.0
+
+    def wait(self) -> None:
+        with self._lock:
+            at = max(time.monotonic(), self._next)
+            self._next = at + self._gap
+        time.sleep(max(0.0, at - time.monotonic()))
+
+    def slow_down(self) -> None:
+        """Drop to the pace Replicate allows every account."""
+        with self._lock:
+            self._gap = max(self._gap, 60 / REQUESTS_PER_MINUTE)
+            self._next = max(self._next, time.monotonic() + self._gap)
+
+
+def _run_model(pace: _Pace, model: str, inputs: dict[str, object]) -> str:
     """Run a Replicate model and return the URL of its image."""
 
     def call(url: str, body: dict[str, object] | None = None) -> dict:
@@ -291,14 +313,25 @@ def _run_model(model: str, inputs: dict[str, object]) -> str:
         with urllib.request.urlopen(req, timeout=60) as resp:
             return json.load(resp)
 
-    version = model.split(":")[1]
-    job = call(f"{API}/predictions", {"version": version, "input": inputs})
+    body = {"version": model.split(":")[1], "input": inputs}
+    for attempt in range(8):
+        pace.wait()
+        try:
+            job = call(f"{API}/predictions", body)
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code != 429 or attempt == 7:
+                raise
+            pace.slow_down()
     deadline = time.monotonic() + 600
     while job["status"] in ("starting", "processing"):
         if time.monotonic() > deadline:
             raise TimeoutError(f"prediction {job['id']} is still running")
         time.sleep(3)
-        job = call(f"{API}/predictions/{job['id']}")
+        try:
+            job = call(f"{API}/predictions/{job['id']}")
+        except (urllib.error.URLError, TimeoutError):
+            continue  # a dropped check; the prediction is still running
     if job["status"] != "succeeded":
         raise RuntimeError(f"prediction {job['status']}: {job.get('error')}")
     output = job["output"]
@@ -311,32 +344,25 @@ def _run_model(model: str, inputs: dict[str, object]) -> str:
 DEFAULT_SEED = 99
 
 
-class _Pace:
-    """Spaces requests out evenly across threads."""
-
-    def __init__(self, per_minute: int) -> None:
-        self._gap = 60 / per_minute
-        self._lock = threading.Lock()
-        self._next = 0.0
-
-    def wait(self) -> None:
-        with self._lock:
-            now = time.monotonic()
-            at = max(now, self._next)
-            self._next = at + self._gap
-        time.sleep(at - now)
+def _leftover_background(img: Image.Image) -> float:
+    """Share of the area beside the head that isn't transparent. Big hair
+    counts too."""
+    solid = np.asarray(img.getchannel("A").resize((160, 160))) > 128
+    return float(np.concatenate([solid[8:80, :34], solid[8:80, 126:]], axis=1).mean())
 
 
 def _draw(pace: _Pace, target: HeadshotTarget, seed: int) -> Image.Image:
-    # The CDN resizes on request; the full photo is over a megabyte.
-    small = target.source_url.replace("f_auto,q_auto", "f_png,w_320")
-    lightness = _skin_lightness(Image.open(BytesIO(_download(small))))
+    # The original files hide scraps of the old backdrop behind their
+    # transparency, and the model draws them. Resized copies are plain black
+    # there.
+    photo = target.source_url.replace("f_auto,q_auto", "f_png,w_1024")
+    lightness = _skin_lightness(Image.open(BytesIO(_download(photo))))
     prompt, negative = _build_prompt(target.position, target.team_abbr, lightness)
-    pace.wait()
     drawn = _run_model(
+        pace,
         FACE_TO_MANY,
         {
-            "image": target.source_url,
+            "image": photo,
             "style": "Pixels",
             "prompt": prompt,
             "negative_prompt": negative,
@@ -347,8 +373,7 @@ def _draw(pace: _Pace, target: HeadshotTarget, seed: int) -> Image.Image:
             "seed": seed,
         },
     )
-    pace.wait()
-    cut_out = _run_model(BG_REMOVER, {"image": drawn})
+    cut_out = _run_model(pace, BG_REMOVER, {"image": drawn})
     img = Image.open(BytesIO(_download(cut_out))).convert("RGBA")
     return _square_crop(img).resize(
         (PORTRAIT_SIZE, PORTRAIT_SIZE), Image.Resampling.LANCZOS
@@ -395,6 +420,9 @@ def run(
     if not settings.replicate_api_token:
         raise RuntimeError("REPLICATE_API_TOKEN not set in .env")
 
+    if force and not (gsis_ids or position):
+        raise ValueError("force needs gsis_ids or a position; it would redraw everyone")
+
     PORTRAITS_DIR.mkdir(parents=True, exist_ok=True)
     teams = _load_teams()
 
@@ -426,7 +454,11 @@ def run(
                     logger.error("%s failed: %s", t.full_name, exc)
                     failed += 1
                     continue
-                img.save(PORTRAITS_DIR / f"{t.gsis_id}.webp", quality=82, method=6)
+                if _leftover_background(img) > 0.04:
+                    logger.warning("%s: big hair or leftover background?", t.full_name)
+                partial = PORTRAITS_DIR / f"{t.gsis_id}.tmp"
+                img.save(partial, "WEBP", quality=82, method=6)
+                partial.replace(PORTRAITS_DIR / f"{t.gsis_id}.webp")
                 teams[t.gsis_id] = t.team_abbr
                 _save_teams(teams)
                 generated += 1
