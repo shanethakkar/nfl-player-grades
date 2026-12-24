@@ -8,12 +8,14 @@ Pipeline:
        skin/hair anchors, eye-artifact negatives) and a prompt that
        interpolates the player's position + team color descriptor.
     4. Pipe result through `851-labs/background-remover` for transparency.
-    5. Square-crop to 736×736 (the model's natural output dimension after
-       crop) and save to web/public/headshots/{player_id}.png.
-    6. Append metadata to web/public/headshots/manifest.json for export.
+    5. Square-crop, resize to 320×320 and save to
+       web/public/portraits/{gsis_id}.webp.
+    6. Record the team whose jersey it shows in web/src/lib/portraits.json.
+       The site only shows a portrait while the player is on that team.
 
-Idempotent: skips players whose target PNG already exists unless
-`force=True`. Throttled: 12s between API calls (Replicate's free-tier
+Skips players who already have a portrait in their current jersey unless
+`force=True`, so a player who changed teams is drawn again. Check new
+portraits by eye: the background remover sometimes leaves blocks behind. Throttled: 12s between API calls (Replicate's free-tier
 rate limit while account credit is below $5).
 
 See `/headshot-preview` (during development) for the variant ladder
@@ -24,11 +26,9 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 import time
 import urllib.request
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 
@@ -57,10 +57,12 @@ BG_REMOVER = (
 # 12s gives us 5 req/min with margin; safer than tight 10s.
 THROTTLE_SECONDS = 12
 
-# Output: web/public/headshots/ is sibling to the pipeline/.
-# settings.repo_root resolves correctly even when run from any cwd.
-HEADSHOTS_DIR = Path(__file__).resolve().parents[4] / "web" / "public" / "headshots"
-MANIFEST_PATH = HEADSHOTS_DIR / "manifest.json"
+# Portraits are keyed by gsis_id, the league's own player ID, because
+# player_id differs between databases.
+WEB_DIR = Path(__file__).resolve().parents[4] / "web"
+PORTRAITS_DIR = WEB_DIR / "public" / "portraits"
+TEAMS_PATH = WEB_DIR / "src" / "lib" / "portraits.json"
+PORTRAIT_SIZE = 320
 
 
 # --- Prompt templating -----------------------------------------------------
@@ -155,12 +157,6 @@ class HeadshotTarget:
     source_url: str
 
 
-def _slugify(name: str) -> str:
-    s = name.lower().strip()
-    s = re.sub(r"[^a-z0-9]+", "-", s)
-    return s.strip("-")
-
-
 def _load_targets(
     conn: Connection,
     *,
@@ -187,12 +183,9 @@ def _load_targets(
         SELECT DISTINCT
             p.player_id, p.full_name, p.gsis_id,
             sg.position,
-            t.abbr AS team_abbr
+            sg.team_abbr
         FROM season_grades sg
         JOIN players p ON p.player_id = sg.player_id
-        LEFT JOIN player_seasons ps
-          ON ps.player_id = p.player_id AND ps.season = sg.season
-        LEFT JOIN teams t ON t.team_id = ps.team_id
         WHERE {" AND ".join(where)}
         ORDER BY p.full_name
     """
@@ -315,35 +308,19 @@ def _stylize_and_remove_bg(
     return _square_crop(img)
 
 
-# --- Manifest --------------------------------------------------------------
+# --- Which jersey each portrait shows --------------------------------------
 
 
-def _load_manifest() -> dict[str, dict[str, object]]:
-    if not MANIFEST_PATH.exists():
+def _load_teams() -> dict[str, str]:
+    if not TEAMS_PATH.exists():
         return {}
-    return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    return json.loads(TEAMS_PATH.read_text(encoding="utf-8"))
 
 
-def _save_manifest(manifest: dict[str, dict[str, object]]) -> None:
-    MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
-    MANIFEST_PATH.write_text(
-        json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8"
+def _save_teams(teams: dict[str, str]) -> None:
+    TEAMS_PATH.write_text(
+        json.dumps(teams, indent=0, sort_keys=True) + "\n", encoding="utf-8"
     )
-
-
-def _update_manifest_entry(
-    manifest: dict[str, dict[str, object]], target: HeadshotTarget
-) -> None:
-    manifest[str(target.player_id)] = {
-        "full_name": target.full_name,
-        "slug": _slugify(target.full_name),
-        "position": target.position,
-        "team_abbr": target.team_abbr,
-        "gsis_id": target.gsis_id,
-        "source_headshot_url": target.source_url,
-        "prompt_version": PROMPT_VERSION,
-        "generated_at": datetime.now(UTC).isoformat(),
-    }
 
 
 # --- Public entrypoint -----------------------------------------------------
@@ -377,8 +354,8 @@ def run(
         )
     replicate_client = replicate.Client(api_token=settings.replicate_api_token)
 
-    HEADSHOTS_DIR.mkdir(parents=True, exist_ok=True)
-    manifest = _load_manifest()
+    PORTRAITS_DIR.mkdir(parents=True, exist_ok=True)
+    teams = _load_teams()
 
     engine = get_engine()
     with pipeline_run(
@@ -405,13 +382,10 @@ def run(
         failed = 0
         first_call = True
         for i, t in enumerate(targets, 1):
-            out_path = HEADSHOTS_DIR / f"{t.player_id}.png"
-            if out_path.exists() and not force:
+            out_path = PORTRAITS_DIR / f"{t.gsis_id}.webp"
+            if out_path.exists() and teams.get(t.gsis_id) == t.team_abbr and not force:
                 logger.info("[%d/%d] %s — skip (exists)", i, len(targets), t.full_name)
                 skipped_existing += 1
-                # Make sure manifest still has the entry
-                if str(t.player_id) not in manifest:
-                    _update_manifest_entry(manifest, t)
                 continue
 
             logger.info("[%d/%d] %s (%s, %s)", i, len(targets), t.full_name, t.position, t.team_abbr)
@@ -425,9 +399,12 @@ def run(
 
             try:
                 img = _stylize_and_remove_bg(replicate_client, t.source_url, t.position, t.team_abbr, seed=seed)
-                img.save(out_path)
-                _update_manifest_entry(manifest, t)
-                _save_manifest(manifest)
+                img.resize((PORTRAIT_SIZE, PORTRAIT_SIZE), Image.Resampling.LANCZOS).save(
+                    out_path, quality=82, method=6
+                )
+                if t.team_abbr:
+                    teams[t.gsis_id] = t.team_abbr
+                    _save_teams(teams)
                 generated += 1
                 logger.info("  saved %s", out_path.name)
             except Exception as exc:  # noqa: BLE001 — log + continue

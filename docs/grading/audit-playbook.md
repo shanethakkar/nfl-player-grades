@@ -171,5 +171,5 @@ changing a grader's extract.
 | `nflgrades regrade` | Apply weight changes from stored z-scores |
 | `nflgrades validity` | Same-season, position-matched Pro Bowl face-validity report (not a gate) |
 | `nflgrades audit-candidates --position P` | Legacy four-criterion table; its verdict hints predate ADR-0029. Use for redundancy (max_r) only |
-| `pipeline/scripts/sync_weights_to_web.py` | Keep `grades.ts` weights in sync with `weights.py` |
+| `pipeline/scripts/sync_weights_to_web.py` | Write `web/src/lib/weights.ts` from `weights.py` |
 | `pipeline/scripts/audit_2026_09_27/` | The system audit's analysis scripts, frozen as run |

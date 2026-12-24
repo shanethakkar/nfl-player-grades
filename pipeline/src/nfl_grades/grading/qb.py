@@ -1,8 +1,9 @@
-"""QB v1 grading pipeline (ADR-0013).
+"""QB grading pipeline (ADR-0013, ADR-0033, ADR-0035).
 
 Flow:
     1. ``extract_features``: SQL against ``plays`` to get per-player raw
-       aggregates (EPA/db, CPOE, success rate) + sample sizes.
+       aggregates (EPA per play, CPOE, success rate) + sample sizes, then
+       the same rates adjusted for the defenses faced.
     2. ``compute_grades``: pure-python pipeline —
          shrink → z-score → composite → sigmoid → percentile rank.
     3. ``write_results``: upsert stat_components + season_grades rows.

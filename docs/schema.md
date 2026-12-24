@@ -14,6 +14,13 @@ doc summarizes the shape and relationships; read the SQL for exact types and ind
   migration 0027), as on `season_grades`. `team_grades.st_grade` / `st_z` are
   nullable: early in a season no kicker or punter has qualified, and Overall
   renormalizes over Offense and Defense (ADR-0031).
+- **`player_ratings`** (migration 0029): the multi-season Rating, one row per
+  player, season and position, with `rating_low` / `rating_high`, `n_seasons`
+  and `ranked` (ADR-0034). It replaces `career_grades`, which was never
+  filled.
+- **`players.pff_position`** (migration 0029): PFF's career position code,
+  used to tell edge rushers listed at LB from off-ball linebackers
+  (ADR-0032).
 - **`stat_components`**: `used_in_composite` (boolean, default true) — false when
   a component was stored for audit/debug but omitted from the headline composite
   (e.g. TE `te_target_earn_rate` for `blocking_te` rows; ADR-0016).
@@ -38,7 +45,7 @@ teams (32 rows, seeded)
         +-- depth_charts (positional depth per team/season/week)
         +-- stat_components (per component per season)
         +-- season_grades (final per-position per-season grade)
-        +-- career_grades (Kalman-smoothed, one per player per as_of_date)
+        +-- player_ratings (Rating from up to four seasons, one per season)
 ```
 
 ## Write paths
@@ -49,17 +56,15 @@ teams (32 rows, seeded)
 | `players`        | `pipeline/ingest/rosters.py`           | per season             |
 | `player_seasons` | `pipeline/ingest/rosters.py`           | per season             |
 | `depth_charts`   | `pipeline/ingest/depth_charts.py`      | per season             |
-| `stat_components`| `pipeline/components/<position>.py`    | per season per position|
+| `stat_components`| `pipeline/grading/<position>.py`       | per season per position|
 | `season_grades`  | `pipeline/grading/`                    | per season per position|
-| `career_grades`  | `pipeline/career/kalman.py`            | after season_grades    |
+| `player_ratings` | `pipeline/career/run.py`               | after season_grades    |
 | `pipeline_runs`  | all pipeline stages                    | on every run           |
 
 ## Read paths (web)
 
-- `GET /api/teams` -> `teams`
-- `GET /api/teams/:abbr` -> `teams` + `player_seasons` (current season roster)
-- `GET /api/teams/:abbr/depth-chart` -> `depth_charts` + `players` + latest `season_grades`
-- `GET /api/players/:id` -> `players` + all `season_grades` + latest `career_grades`
+Every query is in `web/src/lib/data/` and runs only while the site is built.
+The built site never connects to the database.
 
 ## Migration conventions
 

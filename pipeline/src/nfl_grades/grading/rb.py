@@ -1,4 +1,4 @@
-"""RB v1 grading pipeline (ADR-0014).
+"""RB grading pipeline (ADR-0014, ADR-0033).
 
 Flow mirrors QB v1:
     1. ``extract_features``: one SQL against ``plays`` (rushing + receiving

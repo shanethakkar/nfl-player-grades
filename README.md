@@ -1,11 +1,13 @@
 # NFL Player Grades
 
-A web app for browsing all 32 NFL teams, viewing depth charts and offensive/defensive starting lineups, and seeing every player graded on a 0–100 scale using advanced stats.
+[nfl-grades.shanethakkar.com](https://nfl-grades.shanethakkar.com) rates every NFL player and team from public play-by-play data.
 
-- **Per-season grades** from an empirical Bayes + sigmoid pipeline
-- **Career grades** with uncertainty via Kalman-style recency weighting
-- **Depth charts** (end-of-most-recent-regular-season snapshots)
-- **Data-quality tiers** disclosed on every grade
+- **A grade for every season since 2016** (2018 for defenders and offensive lines). An average starter is 75.
+- **A Rating** that combines up to four seasons into one estimate of how good a player is, with a likely range
+- **Team pages** with the starting lineup and how each position group ranks
+- **Updated every Wednesday** during the season
+
+How it works: [`docs/methodology.md`](./docs/methodology.md).
 
 ## For AI agents and new contributors
 
@@ -27,7 +29,7 @@ nfl-player-grades/
 │   ├── adr/             # Architecture Decision Records
 │   ├── methodology.md   # How grades are computed
 │   ├── schema.md        # Entity diagram + read/write paths
-│   └── data-sources.md  # Which nfl_data_py functions feed what
+│   └── data-sources.md  # Which nflverse sources feed what
 ├── docker-compose.yml
 └── .env.example
 ```
@@ -81,33 +83,15 @@ See each subdirectory's `README.md` for details.
 
    Visit <http://localhost:3000>.
 
-## Build order
-
-| Step | Goal | Status |
-|------|------|--------|
-| 1 | Ingest 2024 + 2025 seasons end-to-end → Postgres, totals match nflverse | not started |
-| 2 | Grade QBs only, tune until top-10 passes the eye test | not started |
-| 3 | Extend grading to all Tier 1 positions (RB, WR, TE) | not started |
-| 4 | Minimal Next.js app: team list → team page → player page | scaffolded |
-| 5 | Tier 2 positions (CB, S, EDGE) with data-quality badges | not started |
-| 6 | Historical seasons 2016–2023 | not started |
-| 7 | Team-level opponent adjustment for Tier 1 | not started |
-| 8 | Career grades (Kalman-style smoothing) | not started |
-| 9 | Tier 3 positions (OL, iDL, off-ball LB, ST) with proxy stats | not started |
-| 10 | Polish: depth chart viz, methodology page, comparisons | not started |
-
-Keep this table in sync with `AGENTS.md`'s status table.
-
 ## CLI reference
 
 ```bash
 nflgrades migrate [--seeds] [--dry-run]    # apply pending DB migrations
 nflgrades gen-types [--check]              # write web/src/types/db.generated.ts
-nflgrades ingest --season 2024             # pull data from nfl_data_py
-nflgrades grade --season 2024 [--position QB]
-nflgrades career                           # smooth season grades into career grades
-nflgrades validate --season 2024           # face validity / YoY / benchmarks
-nflgrades rebuild --season 2024            # ingest + grade + validate
+nflgrades weekly --season 2026             # ingest and grade the season in progress
+nflgrades restate --first 2016 --last 2025 # regrade past seasons after a Formula change
+nflgrades evaluate --help                  # score a Formula on hold-out seasons
+nflgrades --help                           # everything else
 ```
 
 ## License

@@ -1,18 +1,20 @@
 import { NextResponse } from "next/server";
 
-import { getPlayerSearchIndex } from "@/lib/queries";
+import { getSearchIndex, type SearchHit } from "@/lib/data/player";
+import { getTeams } from "@/lib/data/team";
 
-/**
- * GET /api/players/search-index
- *
- * Every graded player, pre-ranked (best grade first). Rendered once at
- * build time and served as a static file; the header autocomplete
- * (`PlayerSearch`) downloads it on first use and filters in the browser,
- * so searching never touches the database.
- */
+/** Everything the search box can find. Built once and served as a file. */
 export const dynamic = "force-static";
 
 export async function GET() {
-  const results = await getPlayerSearchIndex();
-  return NextResponse.json({ results });
+  const [players, teams] = await Promise.all([getSearchIndex(), getTeams()]);
+  const teamHits: SearchHit[] = teams.map((t) => ({
+    name: t.name,
+    href: `/teams/${t.abbr}`,
+    team: t.abbr,
+    portrait: null,
+    position: "Team",
+    rating: null,
+  }));
+  return NextResponse.json([...teamHits, ...players]);
 }

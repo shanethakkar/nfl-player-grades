@@ -295,7 +295,7 @@ def ingest_defensive_stats(season: int, refresh: bool) -> None:
 @click.option("--player-id", type=int, default=None,
               help="Single player by player_id. Overrides other filters.")
 @click.option("--force", is_flag=True, default=False,
-              help="Regenerate even if PNG already exists.")
+              help="Regenerate even if the portrait already exists.")
 @click.option("--seed", type=int, default=99, show_default=True,
               help="face-to-many seed. Change to re-roll a player whose initial generation had artifacts.")
 def ingest_pixel_headshots(
@@ -308,7 +308,7 @@ def ingest_pixel_headshots(
 ) -> None:
     """Generate pixel-art headshots via Replicate (face-to-many + bg removal).
 
-    Saves to web/public/headshots/{player_id}.png + manifest.json.
+    Saves to web/public/portraits/{gsis_id}.webp.
     Throttled to 6 req/min (Replicate free-tier rate limit).
     """
     from .ingest import pixel_headshots

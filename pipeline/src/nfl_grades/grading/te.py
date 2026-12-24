@@ -1,10 +1,9 @@
-"""TE v1.1 grading pipeline (ADR-0016 revised 2026-05-14).
+"""TE grading pipeline (ADR-0016, ADR-0033, ADR-0035).
 
-Structure matches WR v1, with TE role labels, per-role ``data_tier`` / ``data_tier_reason``,
-and a blocking-TE composite that omits target earn (weight redistributed to EPA + YAC).
-
-v1.1: removed ``te_fumble_rate`` (noise), added ``te_drop_rate`` (FTN charting, 2022+).
-Pre-2022 seasons have no drop component; it drops out of the composite (ADR-0028).
+Same structure as WR, plus role labels and per-role ``data_tier`` /
+``data_tier_reason``. Blocking tight ends aren't scored on target share; the
+other weights are renormalized. Drop rate starts in 2022 (FTN charting) and
+drops out of the composite before then (ADR-0028).
 """
 
 from __future__ import annotations

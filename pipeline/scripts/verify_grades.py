@@ -59,7 +59,7 @@ def _counts(conn, season: int) -> None:
 def _top_grades(conn, season: int, n: int) -> None:
     print(f"\nTop {n} qualified QBs:")
     print(f"  {'#':<3} {'QB':<22} {'Team':<4} {'DB':<5} {'Grade':<6} "
-          f"{'zCmp':<6} {'Pct':<6} {'EPA/db':<8} {'CPOE':<6} {'Succ%':<6}")
+          f"{'zCmp':<6} {'Pct':<6} {'EPA/pl':<8} {'CPOE':<6} {'Succ%':<6}")
     rows = conn.execute(text("""
         SELECT
             p.full_name,
@@ -67,7 +67,7 @@ def _top_grades(conn, season: int, n: int) -> None:
             sg.composite_grade,
             sg.composite_z,
             sg.percentile,
-            ROUND(sc_epa.raw_value::numeric, 3)        AS epa_per_db,
+            ROUND(sc_epa.raw_value::numeric, 3)        AS epa_per_play,
             ROUND(sc_cpoe.raw_value::numeric, 2)       AS cpoe,
             ROUND(sc_succ.raw_value::numeric * 100, 1) AS success_pct,
             sc_epa.sample_size                         AS n_db
@@ -76,7 +76,7 @@ def _top_grades(conn, season: int, n: int) -> None:
         JOIN plays pl ON pl.passer_player_id = p.gsis_id AND pl.season = sg.season
         LEFT JOIN stat_components sc_epa
                ON sc_epa.player_id = sg.player_id AND sc_epa.season = sg.season
-              AND sc_epa.component_name = 'qb_epa_per_dropback'
+              AND sc_epa.component_name = 'qb_epa_per_play'
         LEFT JOIN stat_components sc_cpoe
                ON sc_cpoe.player_id = sg.player_id AND sc_cpoe.season = sg.season
               AND sc_cpoe.component_name = 'qb_cpoe'
@@ -107,7 +107,7 @@ def _focus_qbs(conn, season: int) -> None:
         ("Drake Maye",        "00-0039851"),   # 2024+ rookie
     ]
     print("\nFocus QBs:")
-    print(f"  {'QB':<22} {'Grade':<6} {'Pct':<6} {'Qual':<6} {'DB':<5} {'EPA/db':<8}")
+    print(f"  {'QB':<22} {'Grade':<6} {'Pct':<6} {'Qual':<6} {'DB':<5} {'EPA/pl':<8}")
     for name, gsis in focus:
         row = conn.execute(text("""
             SELECT
@@ -117,7 +117,7 @@ def _focus_qbs(conn, season: int) -> None:
             JOIN players p ON p.player_id = sg.player_id
             LEFT JOIN stat_components sc_epa
                    ON sc_epa.player_id = sg.player_id AND sc_epa.season = sg.season
-                  AND sc_epa.component_name = 'qb_epa_per_dropback'
+                  AND sc_epa.component_name = 'qb_epa_per_play'
             WHERE sg.season = :s AND sg.position = 'QB' AND p.gsis_id = :gsis
         """), {"s": season, "gsis": gsis}).first()
         if row is None:
@@ -130,7 +130,7 @@ def _focus_qbs(conn, season: int) -> None:
 
 def _bottom_grades(conn, season: int, n: int) -> None:
     print(f"\nBottom {n} qualified QBs:")
-    print(f"  {'QB':<22} {'Grade':<6} {'DB':<5} {'EPA/db':<8} {'CPOE':<6}")
+    print(f"  {'QB':<22} {'Grade':<6} {'DB':<5} {'EPA/pl':<8} {'CPOE':<6}")
     rows = conn.execute(text("""
         SELECT
             p.full_name, sg.composite_grade,
@@ -140,7 +140,7 @@ def _bottom_grades(conn, season: int, n: int) -> None:
         JOIN players p ON p.player_id = sg.player_id
         LEFT JOIN stat_components sc_epa
                ON sc_epa.player_id = sg.player_id AND sc_epa.season = sg.season
-              AND sc_epa.component_name = 'qb_epa_per_dropback'
+              AND sc_epa.component_name = 'qb_epa_per_play'
         LEFT JOIN stat_components sc_cpoe
                ON sc_cpoe.player_id = sg.player_id AND sc_cpoe.season = sg.season
               AND sc_cpoe.component_name = 'qb_cpoe'

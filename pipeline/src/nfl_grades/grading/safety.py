@@ -1,4 +1,4 @@
-"""Safety v1 grading pipeline (ADR-0019).
+"""Safety grading pipeline (ADR-0019, ADR-0035).
 
 Flow:
     1. ``extract_features``: reads ``pfr_def_coverage_s`` (ingested by
@@ -28,10 +28,7 @@ Design notes:
   column (varies by release), this component drops out of the composite and
   the remaining weights are renormalized (ADR-0028).
 
-- backfield_disruption_per_snap: (tfl + sacks) / snaps_defense. TFL and sacks
-  are combined because they measure the same underlying skill (stopping the
-  play behind the line), and combining doubles the event count, improving
-  stability.
+- Coverage is measured per snap, not per target.
 
 - No role classification for safeties (no slot_pct equivalent). The single
   pool includes FS, SS, and hybrid safeties.

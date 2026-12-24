@@ -1,9 +1,7 @@
 """Generate web/src/types/db.generated.ts from the live Postgres schema.
 
-The hand-written `web/src/types/index.ts` is the public surface (curated names,
-nullable variants, view-shaped types). This generated file mirrors the raw
-table shapes and is the guardrail: if you change a migration without
-updating index.ts, the diff will surface it.
+It mirrors the raw table shapes, so a migration shows up as a diff in the web
+app's types.
 
 See docs/adr/0005-hand-written-ts-types-with-codegen-guardrail.md
 

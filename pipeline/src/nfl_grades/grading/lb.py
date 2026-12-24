@@ -1,10 +1,9 @@
-"""LB v1 grading pipeline (ADR-0022).
+"""LB grading pipeline (ADR-0022, ADR-0032, ADR-0035).
 
 Flow:
     1. ``extract_features``: reads ``pfr_def_lb`` + ``player_seasons``,
-       filters to off-ball LBs (def_targets >= 20 — excludes 3-4 OLB pass
-       rushers misclassified as LB in nflverse roster data), computes
-       per-snap/per-target rates.
+       leaves out LB-listed edge rushers (``filters.lb_is_edge_sql``; EDGE
+       grades them), computes per-snap rates.
     2. ``compute_grades``: shrink → z-score →
        composite → sigmoid → percentile.
     3. ``write_results``: idempotent upsert to stat_components +
@@ -12,8 +11,7 @@ Flow:
 
 Data available from 2018. Earlier seasons return empty results.
 
-Qualification: snap-based (200 to grade, 400 qualified, 700 full conf).
-Off-ball role filter: def_targets >= 20 (see ADR-0022 OLB gap section).
+Qualification: snap-based, thresholds in ``weights.py``.
 """
 
 from __future__ import annotations

@@ -1,56 +1,37 @@
-import type { Metadata } from "next";
-import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import "@/styles/globals.css";
 
-const geistSans = localFont({
-  src: "../fonts/GeistSans.woff2",
-  variable: "--font-geist-sans",
+const archivo = localFont({
+  src: "../fonts/Archivo.woff2",
+  variable: "--font-archivo",
   weight: "100 900",
-});
-const geistMono = localFont({
-  src: "../fonts/GeistMono.woff2",
-  variable: "--font-geist-mono",
-  weight: "100 900",
+  declarations: [{ prop: "font-stretch", value: "62% 125%" }],
 });
 
+const DESCRIPTION =
+  "How good is every NFL player? One rating for each, built from public play-by-play data and updated every week of the season.";
+
 export const metadata: Metadata = {
-  title: "NFL Player Grades",
-  description:
-    "Every NFL player on a 0-100 scale. 2,600+ players, 189 metrics audited, every weight derived from data.",
-  openGraph: {
-    title: "NFL Player Grades",
-    description:
-      "Every NFL player on a 0-100 scale. 2,600+ players, 189 metrics audited, every weight derived from data.",
-    images: [
-      {
-        url: "/api/og/rushmore",
-        width: 1200,
-        height: 630,
-        alt: "NFL Player Grades — top QBs of the current season",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "NFL Player Grades",
-    description:
-      "Every NFL player graded 0-100. 2,600+ players, 189 metrics audited.",
-    images: ["/api/og/rushmore"],
-  },
+  metadataBase: new URL("https://nfl-grades.shanethakkar.com"),
+  title: { default: "NFL Player Grades", template: "%s | NFL Player Grades" },
+  description: DESCRIPTION,
+  openGraph: { siteName: "NFL Player Grades", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
+
+export const viewport: Viewport = { themeColor: "#0a0a0a" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable} flex min-h-screen flex-col font-sans antialiased`}>
+    <html lang="en" className={archivo.variable}>
+      <body className="flex min-h-dvh flex-col bg-page font-sans text-ink antialiased">
         <SiteHeader />
-        {/* `flex-1` keeps short pages from leaving the footer floating
-            mid-viewport — long pages flow naturally. */}
-        <div className="flex-1">{children}</div>
+        <div className="grow">{children}</div>
         <SiteFooter />
         <Analytics />
       </body>

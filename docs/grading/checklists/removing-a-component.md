@@ -4,7 +4,7 @@ When a v1.1 audit identifies a component as noise/redundant and we decide to rem
 
 ## The DB-orphan trap
 
-The player profile page (`/players/[id]`) renders **every `stat_components` row** that exists for the player — it doesn't filter to the components currently in the formula. So if we remove `wr_fumble_rate` from the weights dict and re-grade, the old `wr_fumble_rate` rows STAY in the DB unless the grader's `DELETE` statement removes them.
+The site lists only components in `web/src/lib/weights.ts`, but previews, `regrade` and the evaluation harness read every `stat_components` row. So if we remove `wr_fumble_rate` from the weights dict and re-grade, the old `wr_fumble_rate` rows STAY in the DB unless the grader's `DELETE` statement removes them.
 
 There are two delete patterns in the codebase:
 
@@ -33,7 +33,7 @@ WHERE season = :season AND component_name LIKE 'pos_%'
    - Remove from the imports if it was named
    - **Verify `_DELETE_STAT_COMPONENTS` uses `LIKE` not `= ANY`**.
 
-3. **Re-grade all seasons for that position.** The `LIKE`-based delete will wipe the removed component's rows; the new INSERT writes only the kept components. Follow each `grade` with `backfill-team-context` and `grade-teams` (see [Path B](../iteration-workflow.md#path-b--grader-code-change)); `grade` leaves `team_abbr` NULL.
+3. **Re-grade every season** with `nflgrades restate` (see [Path B](../iteration-workflow.md#path-b--grader-code-change)). The `LIKE`-based delete wipes the removed component's rows.
 
 4. **Verify in Neon**:
    ```sql
@@ -42,15 +42,9 @@ WHERE season = :season AND component_name LIKE 'pos_%'
    ```
    The removed component should NOT appear.
 
-5. **Web layer cleanup** — these will TypeScript-error if missed:
-   - `types/index.ts`: remove the field from `LeaderboardEntry`
-   - `lib/grades.ts`: remove from `COMPONENT_FORMATS` (the AUTOGEN block updates via sync script after weights.py change)
-   - `lib/queries.ts`: remove the SELECT alias, the LEFT JOIN, and the coerce
-   - `components/LeaderboardTable.tsx`: remove the column from the position's `*_COLUMNS` array
-   - `app/methodology/page.tsx`: remove from the position's `POSITION_COMPONENTS` list
-   - `app/page.tsx`: update the position blurb in `COMPOSITE_BLURB` if it mentioned the component
+5. **Web**: remove its entry from `COMPONENTS` in `web/src/lib/positions.ts`.
 
-6. **Run the sync script** to push the weights.py change into the AUTOGEN block of grades.ts:
+6. **Run the sync script** to regenerate `web/src/lib/weights.ts`:
    ```
    python pipeline/scripts/sync_weights_to_web.py
    ```
@@ -67,7 +61,7 @@ If a user reports "I still see [removed component] on the profile":
 
 - Check Neon: `SELECT DISTINCT component_name FROM stat_components WHERE component_name LIKE 'pos_%'`.
   - If the orphan is there → `_DELETE_STAT_COMPONENTS` uses the wrong pattern. Fix and re-grade.
-  - If the orphan is NOT there → it's the `unstable_cache` issue. User should hard-refresh.
+  - If the orphan is NOT there → the site hasn't been rebuilt since the regrade.
 
 ## Why the `ANY` pattern existed in the first place
 

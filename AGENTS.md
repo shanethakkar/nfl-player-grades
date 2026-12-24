@@ -7,9 +7,8 @@
 
 ## What this is
 
-NFL Player Grades — a web app that grades every NFL player on a 0–100 scale
-using advanced stats, with depth charts and per-season + career grades for
-all 32 teams.
+NFL Player Grades — a web app that rates every NFL player from advanced stats:
+a grade for each season, and a multi-season Rating. An average starter is 75.
 
 - Data: `nflreadpy` (PBP, NGS, rosters, depth charts, snaps, FTN charting, PFR advanced stats)
 - Pipeline: Python (pandas, numpy, scipy, scikit-learn) -> Postgres
@@ -35,7 +34,7 @@ was already considered.
 | Component | Status | Notes |
 |---|---|---|
 | Repo scaffolding | DONE | Monorepo with `pipeline/`, `web/`, `db/`, `docs/` |
-| Database schema | DONE (migrations 0001–0028) | `db/migrations/` |
+| Database schema | DONE (migrations 0001–0029) | `db/migrations/` |
 | Migration tooling | DONE | `nflgrades migrate [--seeds]` |
 | TS type codegen | DONE | `nflgrades gen-types [--check]` |
 | `pipeline/ingest/*` | DONE | One module per nflverse source, all through `ingest._cache` |
@@ -43,13 +42,14 @@ was already considered.
 | Provisional grades | DONE | In-season grades "through week N", pro-rated thresholds (ADR-0031) |
 | Evaluation harness | PARTIAL | `nflgrades evaluate` scores a Formula on Reliability / Portability / next-season prediction, fit vs hold-out (ADR-0029, `docs/grading/audit-playbook.md`). QB, RB, WR, TE; baselines in `docs/grading/audits/`. The rest in #14 |
 | Weekly refresh | DONE | `nflgrades weekly --season N`; GitHub Actions schedule in `.github/workflows/weekly.yml` |
+| Regrade every season | DONE | `nflgrades restate` after a Formula change; `.github/workflows/restate.yml`, run by hand |
 | `pipeline/components/*` | UNUSED | Graders compute Components inline |
-| `pipeline/career/kalman.py` | STUB | `NotImplementedError` — build step 8 |
+| `pipeline/career/*` | DONE | Multi-season Rating (ADR-0034) |
 | `pipeline/validation/*` | STUB | Empty `__init__.py` only |
-| `pipeline/adjust/*` | STUB | Empty `__init__.py` only — build step 7 |
-| Web | DONE | Leaderboards, player and team pages, methodology, OG images |
+| `pipeline/adjust/*` | DONE | Opponent adjustment (ADR-0033) |
+| Web | DONE | Home, leaderboards, player and team pages, one methodology page. Regular fans first, advanced stats one click away |
 | Season grades coverage | DONE | 2016–2025 completed for every position (OL, CB/S/EDGE/iDL/LB from 2018); in-progress season Provisional |
-| Tests | PARTIAL | Grading + composite + scoring + some integration (`pipeline/tests/`). **Read `pipeline/tests/README.md` before running pytest**: DB tests hit Neon via root `.env`, and 7 known pre-existing failures are listed there |
+| Tests | PARTIAL | Grading + composite + scoring + some integration (`pipeline/tests/`). **Read `pipeline/tests/README.md` before running pytest**: DB tests hit Neon via root `.env` |
 | Env / tooling | DONE | `uv` system-wide; `pipeline/.venv` on Python 3.13; `uv sync --extra ingest --extra dev` clean; `.vscode/settings.json` pins the interpreter |
 | Git | DONE | `main`, remote `origin` on GitHub |
 | CI | PARTIAL | Weekly grading workflow only; no test CI yet |
@@ -96,9 +96,9 @@ was already considered.
 1. **Server components by default.** Only mark `'use client'` when you need
    interactivity.
 2. **All DB access goes through `web/src/lib/db.ts`** (the `sql` singleton).
-3. **Types come from `web/src/types/index.ts`**, which curates the
-   auto-generated `db.generated.ts`. If you change the schema, run
-   `nflgrades gen-types` and update `index.ts` to match. See ADR 0005.
+   Queries live in `web/src/lib/data/`, one module per kind of page.
+3. **`web/src/types/db.generated.ts` mirrors the schema.** Run
+   `nflgrades gen-types` when it changes. See ADR 0005.
 4. **Tailwind only for styling** in v1. No CSS-in-JS.
 
 ### When the schema changes
@@ -107,8 +107,7 @@ was already considered.
    ones).
 2. `nflgrades migrate`
 3. `nflgrades gen-types`
-4. Update `web/src/types/index.ts` to add/curate any new types.
-5. Update `docs/schema.md`.
+4. Update `docs/schema.md`.
 
 ### When you make a non-trivial design choice
 
@@ -124,9 +123,11 @@ re-reading the relevant ADR / methodology section.**
 - Unit-level RAPM for opponent adjustment (we do team-level only)
 - Hierarchical Bayesian model with proper per-stat likelihoods (we do
   empirical Bayes shrinkage)
-- Role-based position classification (we use the listed position)
+- Role-based position classification (we use the listed position, except
+  3-4 ends and LB-listed edge rushers: ADRs 0030, 0032)
 - Live in-season depth chart updates (we do end-of-season snapshots)
-- Cross-position MVP-style ranking (grades are within-position only)
+- Cross-position MVP-style ranking (the Top 100 sorts within-position Ratings
+  and says so)
 - Player comparison tool (UI feature deferred to v2)
 - ORM (Drizzle, SQLAlchemy ORM models, Prisma) — see ADR 0001
 - Auto-generated TS types as the source of truth (we use a guardrail

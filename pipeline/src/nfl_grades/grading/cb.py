@@ -1,4 +1,4 @@
-"""CB v1 grading pipeline (ADR-0018).
+"""CB grading pipeline (ADR-0018, ADR-0035).
 
 Flow:
     1. ``extract_features``: reads ``pfr_def_coverage`` (ingested by
@@ -23,18 +23,9 @@ Design notes:
 - Data available from 2018. Earlier seasons return empty results with a
   warning logged.
 
-- Target rate (cb_target_rate): targets / snaps_defense. Captures QB
-  avoidance — elite CBs are scheme-around rather than attacked. Uses
-  defensive snap count as denominator (coverage snaps are not available
-  in public data), which conflates avoidance with role depth; modest
-  weight (11% of composite) reflects this limitation.
-
-- td_rate dropped in v1.1: TDs are rare (2–5/season), highly variable,
-  and partially redundant with comp% + YAC. Noise outweighed signal.
-
-- YAC component: PFR publishes per-CB YAC allowed for most seasons. If
-  missing (``yac IS NULL``), the component drops out of the composite and
-  the remaining weights are renormalized (ADR-0028).
+- Coverage is measured per snap, not per target, so a corner who isn't
+  thrown at gets credit for it. Coverage snaps aren't public, so the
+  denominator is all defensive snaps.
 
 - Role classification: outside_cb / slot_cb / hybrid_cb from slot_pct.
   Label-only — z-scores computed against the full CB pool.

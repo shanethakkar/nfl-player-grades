@@ -1,32 +1,18 @@
-import type { Metadata } from "next";
+import { BoardPage, boardMetadata } from "@/app/_views/BoardPage";
+import { getSeasons } from "@/lib/data/seasons";
 
-import { getGradedSeasons } from "@/lib/queries";
-
-import { generateHomeMetadata, HomeLeaderboard } from "../../_lib/home";
-
-// Static (built once per weekly deploy, no revalidation). Historical leaderboard seasons (default position, QB) are
-// prerendered so year-picker clicks hit the CDN.
 export const dynamicParams = false;
 
-type PageProps = {
-  params: Promise<{ season: string }>;
-};
-
 export async function generateStaticParams() {
-  // No try/catch: if the database read fails the build must fail, not ship
-  // a site with zero pages (dynamicParams is false).
-  const seasons = await getGradedSeasons();
-  return seasons.map((season) => ({ season: String(season) }));
+  return (await getSeasons()).map((season) => ({ season: String(season) }));
 }
 
-export async function generateMetadata({
-  params,
-}: PageProps): Promise<Metadata> {
-  const { season } = await params;
-  return generateHomeMetadata(season);
+type Props = { params: Promise<{ season: string }> };
+
+export async function generateMetadata({ params }: Props) {
+  return boardMetadata(null, Number((await params).season));
 }
 
-export default async function SeasonPage({ params }: PageProps) {
-  const { season } = await params;
-  return <HomeLeaderboard seasonRaw={season} />;
+export default async function Page({ params }: Props) {
+  return <BoardPage positionKey={null} season={Number((await params).season)} />;
 }

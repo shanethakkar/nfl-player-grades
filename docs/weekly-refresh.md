@@ -13,8 +13,8 @@ workflow triggers a Vercel deploy hook that rebuilds the website.
 
 ## One-time setup
 
-1. **Apply migrations 0026–0027 to Neon** before deploying the web app
-   (the site reads `through_week`):
+1. **Apply migrations to Neon** before deploying a web app that needs them.
+   The weekly run doesn't migrate; the "Restate all seasons" workflow does:
 
    ```powershell
    $env:DATABASE_URL = "<Neon URL>"
@@ -41,10 +41,20 @@ workflow triggers a Vercel deploy hook that rebuilds the website.
    gh run watch --repo shanethakkar/nfl-player-grades
    ```
 
+## After a Formula change: restate every season
+
+`weekly` only touches the current season. When a Formula or the schema
+changes, run GitHub → Actions → "Restate all seasons" → Run workflow
+(`.github/workflows/restate.yml`). It applies migrations, regrades every
+completed season, refreshes the current one and rebuilds the site.
+
+Run it right after merging. Until it finishes, the live site keeps its last
+build: a new build fails on purpose if the database has no Ratings.
+
 ## Website rebuild (deploy hook)
 
-The website is fully static. Every page (about 3.3k: the leaderboards, team
-pages and the ~2.8k graded players) is rendered once during `next build`, and
+The website is fully static. Every page (about 3.4k: the leaderboards, team
+pages and the ~2.9k graded players) is rendered once during `next build`, and
 the deployed site never connects to the database, so Neon can scale to zero
 between weekly runs and crawler traffic is served from Vercel's CDN. New
 grades appear only when the site is rebuilt, which is the last step of the

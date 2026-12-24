@@ -1,4 +1,4 @@
-"""iDL (interior defensive lineman) v1 grading pipeline (ADR-0021).
+"""iDL (interior defensive lineman) grading pipeline (ADR-0021, ADR-0035).
 
 Flow:
     1. ``extract_features``: reads ``pfr_def_pass_rush`` (same table as EDGE,

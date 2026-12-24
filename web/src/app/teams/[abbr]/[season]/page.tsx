@@ -1,35 +1,21 @@
-import type { Metadata } from "next";
+import { TeamPage, teamMetadata } from "@/app/_views/TeamPage";
+import { getTeams, getTeamSeasons } from "@/lib/data/team";
 
-import { getAllTeamSeasonParams } from "@/lib/queries";
-
-import { generateTeamMetadata, TeamProfile } from "../../_lib/team-profile";
-
-// Static (built once per weekly deploy, no revalidation). Every team × graded season is prerendered so year-picker
-// navigation and old `?season=` redirects are static.
 export const dynamicParams = false;
 
-type PageProps = {
-  params: Promise<{ abbr: string; season: string }>;
-};
-
 export async function generateStaticParams() {
-  // No try/catch: if the database read fails the build must fail, not ship
-  // a site with zero pages (dynamicParams is false).
-  const pairs = await getAllTeamSeasonParams();
-  return pairs.map(({ abbr, season }) => ({
-    abbr,
-    season: String(season),
-  }));
+  const [teams, seasons] = await Promise.all([getTeams(), getTeamSeasons()]);
+  return teams.flatMap((t) => seasons.map((s) => ({ abbr: t.abbr, season: String(s) })));
 }
 
-export async function generateMetadata({
-  params,
-}: PageProps): Promise<Metadata> {
+type Props = { params: Promise<{ abbr: string; season: string }> };
+
+export async function generateMetadata({ params }: Props) {
   const { abbr, season } = await params;
-  return generateTeamMetadata(abbr, season);
+  return teamMetadata(abbr, Number(season));
 }
 
-export default async function TeamSeasonPage({ params }: PageProps) {
+export default async function Page({ params }: Props) {
   const { abbr, season } = await params;
-  return <TeamProfile abbrRaw={abbr} seasonRaw={season} />;
+  return <TeamPage abbr={abbr} season={Number(season)} />;
 }

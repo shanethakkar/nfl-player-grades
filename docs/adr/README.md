@@ -46,7 +46,7 @@ ADR. If it took more than 5 minutes of thought, write one.
 | 0005 | Hand-written TS types with codegen guardrail                  | Accepted |
 | 0006 | Forward-only migrations with `schema_migrations` tracking     | Accepted |
 | 0007 | Pure-function grading math, DB I/O isolated to `ingest/`      | Accepted |
-| 0008 | Sigmoid grade mapping with k=1.15, z=0->50, z=+2->90          | Accepted (amended by 0028) |
+| 0008 | Sigmoid grade mapping with k=1.15, z=0->50, z=+2->90          | Superseded by 0034 |
 | 0009 | Raw nflverse data cached as parquet; typed-only in Postgres   | Accepted |
 | 0010 | Use `nflreadpy` (official nflverse) instead of `nfl_data_py`  | Accepted |
 | 0011 | Store a thin `plays` table in Postgres, not full PBP fat   | Accepted |
@@ -56,3 +56,21 @@ ADR. If it took more than 5 minutes of thought, write one.
 | 0015 | WR v1 grading formula                                        | Accepted |
 | 0016 | TE v1 grading formula                                        | Accepted |
 | 0017 | v1 face-check: offense-context contamination in high-volume receivers | Accepted |
+| 0018 | CB v1 Grading Formula | Accepted |
+| 0019 | Safety v1 Grading Formula | Accepted |
+| 0020 | EDGE v1 Grading Formula | Accepted |
+| 0021 | iDL v1 Grading Formula | Accepted |
+| 0022 | LB v1 Grading Formula | Accepted |
+| 0023 | K v1 Grading Formula | Accepted |
+| 0024 | P v1 Grading Formula | Accepted |
+| 0025 | OL v1 Grading Formula (TEAM-LEVEL) | Accepted |
+| 0026 | Team v1 Grading Formula | Accepted |
+| 0027 | A grade measures attributable season performance | Accepted |
+| 0028 | Standardize the composite before the sigmoid | Accepted |
+| 0029 | Reputation-free evaluation with a hold-out; opponent adjustment only as a tested candidate | Accepted |
+| 0030 | A roster DE is iDL when both career positions say interior | Accepted |
+| 0031 | Grade an in-progress season as Provisional, through week N | Accepted |
+| 0032 | Grade stand-up edge rushers as EDGE, by role | Accepted |
+| 0033 | Adjust per-play stats for the defense faced | Accepted |
+| 0034 | A multi-season Rating, and a scale where an average starter is 75 | Accepted |
+| 0035 | Formulas v2, with measured shrinkage | Accepted |

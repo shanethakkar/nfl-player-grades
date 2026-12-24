@@ -2,94 +2,112 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #0a0a0a;
-  --foreground: #ededed;
+@layer base {
+  html {
+    background: theme("colors.page");
+    color: theme("colors.ink");
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  :focus-visible {
+    outline: 2px solid theme("colors.ink");
+    outline-offset: 2px;
+  }
+  /* Safari ignores the default input text size and zooms the page below 16px. */
+  input,
+  select {
+    font-size: 16px;
+  }
 }
 
-html,
-body {
-  background: var(--background);
-  color: var(--foreground);
+@layer components {
+  .shell {
+    @apply mx-auto w-full max-w-[1240px] px-4 sm:px-8;
+  }
+  /* Archivo's width axis: headings run wide, numbers stay normal. */
+  .display {
+    font-stretch: 112%;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+  .grade {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .h1 {
+    @apply display text-[clamp(34px,5vw,60px)];
+  }
+  .h2 {
+    @apply display text-[clamp(24px,2.6vw,32px)];
+  }
+  /* Filled shape = a control. White fill = the selected one. */
+  .control {
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-full bg-raised px-5 text-[15px] font-medium text-ink;
+    transition:
+      background-color 150ms ease,
+      transform 160ms theme("transitionTimingFunction.out");
+  }
+  .control:active {
+    transform: scale(0.97);
+  }
+  .control[aria-current],
+  .control[aria-pressed="true"] {
+    @apply bg-ink text-page;
+  }
+  @media (hover: hover) {
+    .control:not([aria-current], [aria-pressed="true"]):hover {
+      background-color: #2c2c2c;
+    }
+  }
+  .row-link {
+    transition: background-color 120ms ease;
+  }
+  @media (hover: hover) {
+    .row-link:hover {
+      background-color: theme("colors.surface");
+    }
+  }
+  .scroll-x {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
 }
 
-/* Entrance animations for overlays / popovers / drawers. Compositor-only
-   (transform + opacity) so they stay smooth on mobile. Durations kept
-   short (140-180ms) — feels responsive, not draggy. */
-@keyframes fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+/* The homepage cast arrives once, in order. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(10px);
+  }
 }
-@keyframes slide-down-fade {
-  from { opacity: 0; transform: translateY(-6px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes pop-in {
-  from { opacity: 0; transform: scale(0.96) translateY(-2px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
+.arrive {
+  animation: arrive 480ms theme("transitionTimingFunction.out") backwards;
+  animation-delay: calc(var(--i, 0) * 45ms);
 }
 
-.animate-fade-in     { animation: fade-in 140ms ease-out both; }
-.animate-slide-down  { animation: slide-down-fade 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.animate-pop-in      { animation: pop-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-
-/* Career-chart line-draw animation. Polyline starts fully dashed off
-   (`stroke-dashoffset: 2000`), animates to 0 over 700ms — reads as the
-   line being drawn left-to-right. Dots + labels fade in starting at
-   400ms so they catch up with the leading edge of the line. The
-   2000-unit dasharray is a safe overestimate of any reasonable
-   polyline length at our chart sizes; the visible effect is the same. */
-@keyframes draw-line  { from { stroke-dashoffset: 2000; } to { stroke-dashoffset: 0; } }
-@keyframes fade-in-delayed { from { opacity: 0; } 40% { opacity: 0; } to { opacity: 1; } }
-.chart-line  { stroke-dasharray: 2000; animation: draw-line 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.chart-point { animation: fade-in-delayed 700ms ease-out both; }
-
-/* Percentile-bar width grow-in: starts at width 0 (set inline via the
-   initial value of an `--end` custom property mechanism in the
-   component) and animates to its final width over 500ms. Used on the
-   per-component percentile bars in SeasonGradesSection so the bars
-   "build" rather than snap into place — reads as data being computed. */
-@keyframes bar-grow {
-  from { width: 0; }
-  to   { width: var(--bar-end, 0%); }
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(6px);
 }
-.bar-grow { animation: bar-grow 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both; width: var(--bar-end, 0%); }
+dialog[open] {
+  animation: arrive 180ms theme("transitionTimingFunction.out");
+}
 
-/* Respect the OS-level reduced-motion preference. We keep transitions
-   on (color, opacity etc. are useful state feedback even when motion
-   is disabled), but collapse our entrance / shimmer / draw / grow
-   keyframe animations to a near-instant tick — content arrives in its
-   final state without movement or shimmer. */
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in,
-  .animate-slide-down,
-  .animate-pop-in,
-  .chart-line,
-  .chart-point,
-  .bar-grow,
-  .skeleton {
-    animation-duration: 1ms !important;
-    animation-iteration-count: 1 !important;
+  .arrive,
+  dialog[open] {
+    animation: none;
   }
-  .skeleton {
-    /* Static grey instead of moving shimmer. */
-    background: rgb(38 38 38) !important;
+  .control:active {
+    transform: none;
   }
-}
-
-/* Skeleton shimmer — softer than `animate-pulse` (which is opacity-only)
-   so the placeholder reads as "loading" rather than "broken". */
-@keyframes skeleton-shimmer {
-  0%   { background-position: -200% 0; }
-  100% { background-position:  200% 0; }
-}
-.skeleton {
-  background: linear-gradient(
-    90deg,
-    rgb(38 38 38) 0%,
-    rgb(64 64 64) 50%,
-    rgb(38 38 38) 100%
-  );
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.6s linear infinite;
 }

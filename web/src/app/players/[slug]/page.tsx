@@ -2,186 +2,175 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Grade, RangeBar } from "@/components/Grade";
+import { MoreLink } from "@/components/MoreLink";
+import { Portrait } from "@/components/Portrait";
+import { SeasonExplorer } from "@/components/SeasonExplorer";
+import { getBoard } from "@/lib/data/board";
+import { getPlayer, getPlayerSlugs, type PlayerProfile } from "@/lib/data/player";
+import { getSeasons } from "@/lib/data/seasons";
+import { fmtGrade, ordinal } from "@/lib/grade";
+import { boardHref, teamHref } from "@/lib/paths";
+import { position } from "@/lib/positions";
+import { TEAMS } from "@/lib/teams";
 
-import { BackLink } from "@/components/BackLink";
-import { CareerGradeChart } from "@/components/CareerGradeChart";
-import { PlayerHeadshot } from "@/components/PlayerHeadshot";
-import { SeasonGradesSection } from "@/components/SeasonGradesSection";
-import { TeamLogo } from "@/components/TeamLogo";
-import { gradeColor } from "@/lib/grades";
-import { getAllPlayerSlugs, getPlayerDetailBySlug } from "@/lib/queries";
-
-// Static (built once per weekly deploy, no revalidation). Only graded players are built (dynamicParams = false), so any other slug is
-// a plain 404 served without touching the database.
 export const dynamicParams = false;
 
 export async function generateStaticParams() {
-  // No try/catch: if the database read fails the build must fail, not ship
-  // a site with zero pages (dynamicParams is false).
-  const slugs = await getAllPlayerSlugs();
-  return slugs.map((slug) => ({ slug }));
+  return (await getPlayerSlugs()).map((slug) => ({ slug }));
 }
 
-type PageProps = {
-  params: Promise<{ slug: string }>;
-};
+type Props = { params: Promise<{ slug: string }> };
 
-/**
- * Browser tab title is "{Name} — NFL Player Grades" so bookmarks,
- * tab strips, and shared links read clearly. We re-fetch the player
- * meta inside generateMetadata; Next.js dedupes the underlying DB call
- * with the page render.
- */
-export async function generateMetadata({
-  params,
-}: PageProps): Promise<Metadata> {
-  const { slug } = await params;
-  const detail = await getPlayerDetailBySlug(slug);
-  if (detail === null) return { title: "Player" };
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const p = await getPlayer((await params).slug);
+  if (!p) return {};
+  const now = p.seasons[0];
+  const job = position(now.position).one;
   return {
-    title: `${detail.player.full_name} — NFL Player Grades`,
+    title: p.name,
+    description:
+      now.rating != null
+        ? `${p.name} is rated ${fmtGrade(now.rating)} among NFL ${position(now.position).many.toLowerCase()} for ${now.season}. See his grade for every season and what's behind it.`
+        : `Season grades for ${job} ${p.name}, and what's behind them.`,
   };
 }
 
-export default async function PlayerPage({ params }: PageProps) {
-  const { slug } = await params;
-  const detail = await getPlayerDetailBySlug(slug);
-  if (detail === null) notFound();
+function facts(p: PlayerProfile): string[] {
+  const out: string[] = [];
+  if (p.birthDate) {
+    const age = Math.floor((Date.now() - Date.parse(p.birthDate)) / (365.25 * 86_400_000));
+    if (age < 46) out.push(`Age ${age}`);
+  }
+  if (p.height && p.weight) out.push(`${Math.floor(p.height / 12)}'${p.height % 12}", ${p.weight} lbs`);
+  if (p.draft)
+    out.push(
+      p.draft.round ? `Drafted in round ${p.draft.round}, ${p.draft.year}` : `Undrafted, ${p.draft.year}`,
+    );
+  return out;
+}
 
-  const { player, grades } = detail;
+export default async function PlayerPage({ params }: Props) {
+  const player = await getPlayer((await params).slug);
+  if (!player) notFound();
 
-  // Career-summary numbers, computed inline (used to live in a
-  // standalone <CareerSummary /> with 3 stat boxes — now folded into
-  // the hero header as a one-line stat strip so it doesn't waste
-  // vertical space). Only qualified seasons count for the headline
-  // numbers; below-volume grades are too noisy to average over. A
-  // Provisional season (still in progress) stays out of the career
-  // numbers, headline and chart until it's complete.
-  const completed = grades.filter((g) => g.through_week == null);
-  const qualified = completed.filter((g) => g.qualified);
-  const avg =
-    qualified.length === 0
-      ? null
-      : qualified.reduce((acc, g) => acc + g.composite_grade, 0) /
-        qualified.length;
-  const best =
-    qualified.length === 0
-      ? null
-      : qualified.reduce(
-          (top, g) => (g.composite_grade > top.composite_grade ? g : top),
-          qualified[0],
-        );
-  const latest = qualified[0] ?? null; // grades come back season DESC
+  const [latest] = await getSeasons();
+  const now = player.seasons[0];
+  const info = position(now.position);
+  const current = now.season === latest;
+  const board = current && now.ratingRank ? await getBoard(latest, now.position) : [];
+  const at = board.findIndex((r) => r.id === player.id);
+  const start = Math.max(0, Math.min(at - 2, board.filter((r) => r.ranked).length - 5));
+  const near = at < 0 ? [] : board.slice(start, start + 5);
 
   return (
-    <main className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6">
-      <BackLink />
-
-      {/* Hero header.
-          Mobile: stacks vertically — headshot on its own line above
-          the name so the name has full container width and doesn't
-          wrap. Grade chip is a full-width row at the bottom with the
-          big number on the left and the meta label on the right —
-          uses the horizontal space instead of wasting it.
-          Desktop (sm+): collapses to a single row — headshot left,
-          name + meta middle, grade chip right. */}
-      <header className="mt-6 flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-6">
-        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:gap-5 md:gap-7">
-          <PlayerHeadshot
-            playerId={player.player_id}
-            size={96}
-            className="sm:hidden"
+    <main className="shell pt-4 sm:pt-8">
+      <section className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-8">
+          <Portrait
+            portrait={player.portrait}
+            team={player.team}
+            eager
+            logoSize={96}
+            className="h-36 w-36 rounded-3xl sm:h-52 sm:w-52"
           />
-          <PlayerHeadshot
-            playerId={player.player_id}
-            size={144}
-            className="hidden sm:block"
-          />
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-neutral-100 sm:text-4xl md:text-5xl">
-              {player.full_name}
-            </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-400">
-              <span>{player.position}</span>
-              {player.current_team_abbr && (
+          <div className="min-w-0">
+            <h1 className="h1">{player.name}</h1>
+            <p className="mt-3 text-[18px]">
+              {info.one[0].toUpperCase() + info.one.slice(1)}
+              {player.team && (
                 <>
-                  <span className="text-neutral-600">·</span>
+                  ,{" "}
                   <Link
-                    href={{ pathname: `/teams/${player.current_team_abbr}` }}
-                    className="group/team inline-flex items-center gap-1.5"
+                    href={teamHref(player.team)}
+                    className="underline decoration-white/30 underline-offset-4 hover:decoration-white"
                   >
-                    <TeamLogo abbr={player.current_team_abbr} size={20} />
-                    <span className="text-neutral-300 transition-colors group-hover/team:text-neutral-100 group-hover/team:underline">
-                      {player.current_team_abbr}
-                    </span>
-                    <span
-                      aria-hidden
-                      className="text-xs leading-none text-neutral-600 transition-all duration-150 group-hover/team:translate-x-0.5 group-hover/team:text-neutral-300"
-                    >
-                      ›
-                    </span>
+                    {TEAMS[player.team]?.name}
                   </Link>
                 </>
               )}
-            </div>
-            {qualified.length > 0 && avg !== null && best && (
-              <>
-                <div className="mt-4 h-px w-24 bg-neutral-800" />
-                <p className="mt-3 text-sm text-neutral-400">
-                  <span className="text-neutral-200">{qualified.length}</span>{" "}
-                  graded{" "}
-                  {qualified.length === 1 ? "season" : "seasons"}
-                  <span className="mx-2 text-neutral-700">·</span>
-                  <span className="text-neutral-200">{avg.toFixed(1)}</span>{" "}
-                  average
-                  <span className="mx-2 text-neutral-700">·</span>
-                  <span className="text-neutral-200">
-                    {best.composite_grade.toFixed(1)}
-                  </span>{" "}
-                  best{" "}
-                  <span className="text-neutral-600">({best.season})</span>
-                </p>
-              </>
-            )}
+            </p>
+            <ul className="mt-1.5 flex flex-wrap gap-x-5 text-soft">
+              {facts(player).map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
           </div>
         </div>
 
-        {/* Latest-season headline grade. Mobile: full-width row with
-            the number flush left and the meta label flush right —
-            fills the horizontal space rather than wasting it. Desktop
-            (sm+): column flush right, label below the number. */}
-        {latest && (
-          <div className="flex w-full items-baseline justify-between gap-4 leading-none sm:w-auto sm:flex-col sm:items-end sm:gap-2">
-            <div
-              className={`font-mono text-5xl font-bold tracking-tight md:text-6xl ${gradeColor(latest.composite_grade)}`}
-            >
-              {latest.composite_grade.toFixed(1)}
+        {now.rating != null ? (
+          <div>
+            <div className="flex items-end justify-between gap-6">
+              <div>
+                <h2 className="text-[18px] font-semibold">
+                  {current ? "Rating" : `Last rating, ${now.season}`}
+                </h2>
+                <Grade value={now.rating} className="mt-1 block text-[104px] sm:text-[132px]" />
+              </div>
+              <p className="pb-3 text-right text-soft">
+                {now.ratingRank ? (
+                  <>
+                    <span className="block text-[24px] font-semibold leading-tight text-ink">
+                      {ordinal(now.ratingRank)}
+                    </span>
+                    of {now.field} {info.many.toLowerCase()}
+                  </>
+                ) : (
+                  `Not enough snaps in ${now.season} to be ranked`
+                )}
+              </p>
             </div>
-            <div className="text-right text-[11px] font-semibold uppercase tracking-[0.15em] text-neutral-500">
-              {latest.season} grade
-              <span className="ml-1.5 text-neutral-600">
-                · {latest.percentile.toFixed(0)} pct
-              </span>
+            <div className="mt-5">
+              <RangeBar rating={now.rating} low={now.low!} high={now.high!} thick />
             </div>
+            <p className="mt-4 text-soft">
+              Most likely between {fmtGrade(now.low)} and {fmtGrade(now.high)}, based on{" "}
+              {now.seasonsUsed === 1 ? "one season" : `${now.seasonsUsed} seasons`}. The line marks an
+              average starter, 75.
+            </p>
           </div>
+        ) : (
+          <p className="max-w-[44ch] text-soft">
+            {player.name} hasn&rsquo;t played enough lately for an overall rating. His season grades are
+            below.
+          </p>
         )}
-      </header>
+      </section>
 
-      {grades.length === 0 ? (
-        <p className="mt-10 text-sm text-neutral-500">
-          No season grades for this player yet. (Either they haven&apos;t
-          played at a graded position or their position&apos;s grader
-          hasn&apos;t been written — see{" "}
-          <Link href="/methodology" className="underline">
-            methodology
-          </Link>
-          .)
-        </p>
-      ) : (
-        <>
-          <CareerGradeChart grades={completed} />
-          <SeasonGradesSection grades={grades} />
-        </>
+      <section className="mt-16 sm:mt-24">
+        <h2 className="h2 mb-7">{player.seasons.length > 1 ? "Season by season" : `${now.season} season`}</h2>
+        <SeasonExplorer seasons={player.seasons} />
+      </section>
+
+      {near.length > 1 && (
+        <section className="mt-16 sm:mt-24">
+          <div className="flex flex-wrap items-end justify-between gap-5">
+            <h2 className="h2">Where he ranks</h2>
+            <MoreLink href={boardHref(now.position)}>All {info.many.toLowerCase()}</MoreLink>
+          </div>
+          <ol className="mt-6">
+            {near.map((r) => {
+              const self = r.id === player.id;
+              return (
+                <li key={r.id}>
+                  <Link
+                    href={r.href as never}
+                    aria-current={self ? "page" : undefined}
+                    className={`row-link -mx-3 grid grid-cols-[28px_auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl px-3 py-2.5 sm:grid-cols-[28px_auto_minmax(0,1fr)_minmax(0,1fr)_56px] ${self ? "bg-surface" : ""}`}
+                  >
+                    <span className="tabular-nums text-dim">{r.rank}</span>
+                    <Portrait portrait={r.portrait} team={r.team} className="h-11 w-11 rounded-xl" logoSize={26} />
+                    <span className={`truncate ${self ? "font-semibold" : "font-medium"}`}>{r.name}</span>
+                    <span className="max-sm:hidden">
+                      <RangeBar rating={r.rating!} low={r.low!} high={r.high!} />
+                    </span>
+                    <Grade value={r.rating} className="text-right text-[24px]" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
       )}
     </main>
   );

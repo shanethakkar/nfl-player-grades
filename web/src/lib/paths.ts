@@ -1,44 +1,21 @@
 import type { Route } from "next";
 
 /**
- * Canonical team-profile and team-leaderboard hrefs.
- *
- * Season lives in the path so these pages can be statically prerendered
- * (rebuilt weekly). `/teams/[abbr]` and `/teams` are the latest season; an
- * explicit year is `/teams/[abbr]/[season]` and `/teams/season/[season]`.
- * Old `?season=` links are redirected in next.config.mjs.
+ * Season is part of the path so every page can be built ahead of time. The
+ * latest season has the short address: `/position/QB`, not
+ * `/season/2026/position/QB`. Older `?season=` links redirect in
+ * next.config.mjs.
  */
-export function teamHref(abbr: string, season?: number | null): Route {
-  if (season == null) return `/teams/${abbr}` as Route;
-  return `/teams/${abbr}/${season}` as Route;
+export function boardHref(position: string | null, season?: number | null, latest?: number): Route {
+  const past = season != null && season !== latest;
+  if (position === null) return (past ? `/season/${season}` : "/players") as Route;
+  return (past ? `/season/${season}/position/${position}` : `/position/${position}`) as Route;
 }
 
-export function teamsIndexHref(season?: number | null): Route {
-  if (season == null) return "/teams";
-  return `/teams/season/${season}` as Route;
+export function teamHref(abbr: string, season?: number | null, latest?: number): Route {
+  return (season == null || season === latest ? `/teams/${abbr}` : `/teams/${abbr}/${season}`) as Route;
 }
 
-/**
- * Canonical player-leaderboard hrefs. Season and position live in the
- * path so `/` can be statically prerendered (rebuilt weekly). `/` is the
- * latest season + QB; other combinations are `/season/[season]`,
- * `/position/[position]`, and `/season/[season]/position/[position]`.
- * Old `?season=` / `?position=` links are redirected in next.config.mjs.
- */
-export function homeHref(
-  season?: number | null,
-  position?: string | null,
-  latestSeason?: number | null,
-): Route {
-  const pos = position && position !== "QB" ? position : null;
-  const seasonInPath =
-    season != null && (latestSeason == null || season !== latestSeason)
-      ? season
-      : null;
-  if (seasonInPath && pos) {
-    return `/season/${seasonInPath}/position/${pos}` as Route;
-  }
-  if (seasonInPath) return `/season/${seasonInPath}` as Route;
-  if (pos) return `/position/${pos}` as Route;
-  return "/";
+export function teamsHref(season?: number | null, latest?: number): Route {
+  return (season == null || season === latest ? "/teams" : `/teams/season/${season}`) as Route;
 }

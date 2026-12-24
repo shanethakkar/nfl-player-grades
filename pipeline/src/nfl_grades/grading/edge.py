@@ -1,9 +1,10 @@
-"""EDGE v1 grading pipeline (ADR-0020).
+"""EDGE grading pipeline (ADR-0020, ADR-0032, ADR-0035).
 
 Flow:
     1. ``extract_features``: reads ``pfr_def_pass_rush`` (ingested by
        ``ingest/pfr_dl.py``) + ``player_seasons`` (for snaps_defense),
-       filters to EDGE players, computes per-snap rate metrics in Python.
+       filters to EDGE players and LB-listed edge rushers
+       (``filters.lb_is_edge_sql``), computes per-snap rate metrics in Python.
     2. ``compute_grades``: shrink → z-score →
        composite → sigmoid → percentile rank.
     3. ``write_results``: idempotent upsert to stat_components +

@@ -1,6 +1,6 @@
 # 0008 - Sigmoid grade mapping with k=1.15, z=0->50, z=+2->90
 
-- **Status**: Accepted — amended by [0028](0028-standardize-composite-before-sigmoid.md)
+- **Status**: Superseded by [0034](0034-rating-and-scale.md); earlier amended by [0028](0028-standardize-composite-before-sigmoid.md)
 - **Date**: 2026-04-22
 
 ## Context

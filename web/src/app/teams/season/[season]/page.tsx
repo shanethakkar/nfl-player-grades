@@ -1,32 +1,18 @@
-import type { Metadata } from "next";
+import { TeamsPage, teamsMetadata } from "@/app/_views/TeamsPage";
+import { getTeamSeasons } from "@/lib/data/team";
 
-import { getGradedTeamSeasons } from "@/lib/queries";
-
-import { generateTeamsIndexMetadata, TeamsIndex } from "../../_lib/teams-index";
-
-// Static (built once per weekly deploy, no revalidation). Historical team-leaderboard seasons are prerendered so crawlers
-// and year-picker clicks hit the CDN instead of a function.
 export const dynamicParams = false;
 
-type PageProps = {
-  params: Promise<{ season: string }>;
-};
-
 export async function generateStaticParams() {
-  // No try/catch: if the database read fails the build must fail, not ship
-  // a site with zero pages (dynamicParams is false).
-  const seasons = await getGradedTeamSeasons();
-  return seasons.map((season) => ({ season: String(season) }));
+  return (await getTeamSeasons()).map((season) => ({ season: String(season) }));
 }
 
-export async function generateMetadata({
-  params,
-}: PageProps): Promise<Metadata> {
-  const { season } = await params;
-  return generateTeamsIndexMetadata(season);
+type Props = { params: Promise<{ season: string }> };
+
+export async function generateMetadata({ params }: Props) {
+  return teamsMetadata(Number((await params).season));
 }
 
-export default async function TeamsSeasonPage({ params }: PageProps) {
-  const { season } = await params;
-  return <TeamsIndex seasonRaw={season} />;
+export default async function Page({ params }: Props) {
+  return <TeamsPage season={Number((await params).season)} />;
 }

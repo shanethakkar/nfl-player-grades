@@ -1,0 +1,141 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { Field } from "@/components/Field";
+import { Grade } from "@/components/Grade";
+import { Roster } from "@/components/Roster";
+import { SelectNav } from "@/components/SelectNav";
+import { TeamLogo } from "@/components/TeamLogo";
+import { record } from "@/lib/record";
+import { getLineup } from "@/lib/data/lineup";
+import { getThroughWeek } from "@/lib/data/seasons";
+import { getRoster, getTeamBoard, getTeams, getTeamSeasons, getUnits } from "@/lib/data/team";
+import { ordinal } from "@/lib/grade";
+import { boardHref, teamHref } from "@/lib/paths";
+import { position } from "@/lib/positions";
+import { progress } from "@/lib/season";
+
+export async function teamMetadata(abbr: string, season?: number): Promise<Metadata> {
+  const team = (await getTeams()).find((t) => t.abbr === abbr);
+  if (!team) return {};
+  return {
+    title: season ? `${team.name}, ${season}` : team.name,
+    description: `${team.name} grades, starting lineup and full roster with player ratings.`,
+  };
+}
+
+export async function TeamPage({ abbr, season }: { abbr: string; season?: number }) {
+  const [teams, seasons] = await Promise.all([getTeams(), getTeamSeasons()]);
+  const latest = seasons[0];
+  const year = season ?? latest;
+  const team = (await getTeamBoard(year)).find((t) => t.abbr === abbr);
+  if (!team || !seasons.includes(year)) notFound();
+
+  const [units, lineup, roster, week, board] = await Promise.all([
+    getUnits(team.id, year),
+    getLineup(team.id, year),
+    getRoster(team.id, year),
+    getThroughWeek(year),
+    getTeamBoard(year),
+  ]);
+  const place = (key: "offense" | "defense" | "specialTeams") =>
+    1 + board.filter((t) => (t[key] ?? 0) > (team[key] ?? 0)).length;
+  const phases = [
+    { label: "Offense", grade: team.offense, rank: place("offense") },
+    { label: "Defense", grade: team.defense, rank: place("defense") },
+    ...(team.specialTeams == null
+      ? []
+      : [{ label: "Kicking", grade: team.specialTeams, rank: place("specialTeams") }]),
+  ];
+  const ranked = [...units].sort((a, b) => a.rank - b.rank || b.grade - a.grade);
+
+  return (
+    <main className="shell pt-4 sm:pt-8">
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-6">
+        <div className="flex items-center gap-4 sm:gap-7">
+          <TeamLogo abbr={team.abbr} size={92} />
+          <div>
+            <h1 className="h1">{team.name}</h1>
+            <p className="mt-2 text-[18px] text-soft">
+              {record(team)}, {team.conference} {team.division}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <SelectNav
+            label="Team"
+            value={teamHref(abbr, year, latest)}
+            options={teams.map((t) => ({ value: teamHref(t.abbr, year, latest), label: t.name }))}
+          />
+          <SelectNav
+            label="Season"
+            value={teamHref(abbr, year, latest)}
+            options={seasons.map((y) => ({ value: teamHref(abbr, y, latest), label: String(y) }))}
+          />
+        </div>
+      </div>
+
+      <section className="mt-12 grid gap-x-14 gap-y-10 sm:mt-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div>
+          <h2 className="text-[18px] font-semibold">
+            {year} grade <span className="font-normal text-soft">{progress(week).toLowerCase()}</span>
+          </h2>
+          <div className="mt-2 flex items-end gap-5">
+            <Grade value={team.overall} className="text-[104px] sm:text-[132px]" />
+            <p className="pb-3 text-soft">
+              <span className="block text-[24px] font-semibold leading-tight text-ink">
+                {ordinal(team.rank)}
+              </span>
+              of {board.length} teams
+            </p>
+          </div>
+          <dl className="mt-8 grid grid-cols-3 gap-4 border-t border-line pt-5">
+            {phases.map((p) => (
+              <div key={p.label}>
+                <dt className="text-soft">{p.label}</dt>
+                <dd className="mt-1">
+                  <Grade value={p.grade} className="text-[36px]" />
+                  <span className="mt-1 block text-[14px] text-soft">{ordinal(p.rank)}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <div>
+          <h2 className="flex justify-between border-b border-line pb-3 text-[18px] font-semibold">
+            Strongest to weakest
+            <span className="text-[14px] font-normal text-soft">Rank among teams</span>
+          </h2>
+          <ul className="grid gap-x-10 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-6">
+            {ranked.map((u) => (
+              <li key={u.position} className="border-b border-line">
+                <Link
+                  href={boardHref(u.position, year, latest)}
+                  className="row-link -mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5"
+                >
+                  <span className="grow">{u.position === "OL" ? "Offensive line" : position(u.position).many}</span>
+                  <span className="text-[14px] tabular-nums text-soft">{ordinal(u.rank)}</span>
+                  <Grade value={u.grade} className="w-9 text-right text-[22px]" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {lineup && (
+        <section className="mt-16 sm:mt-24">
+          <h2 className="h2 mb-7">{year === latest ? "Starters" : `${year} starters`}</h2>
+          <Field lineup={lineup} lineGrade={units.find((u) => u.position === "OL")?.grade ?? null} />
+        </section>
+      )}
+
+      <section className="mt-16 sm:mt-24">
+        <h2 className="h2 mb-7">Roster</h2>
+        <Roster rows={roster} season={year} />
+      </section>
+    </main>
+  );
+}

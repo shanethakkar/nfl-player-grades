@@ -1,26 +1,28 @@
-import Image from "next/image";
+import { TEAMS } from "@/lib/teams";
 
-// nflverse uses "LA" for the Rams; ESPN's CDN expects "lar".
-const ABBR_OVERRIDE: Record<string, string> = {
-  LA: "lar",
-};
+// The data calls the Rams "LA"; ESPN's image host calls them "lar".
+const ESPN: Record<string, string> = { LA: "lar" };
 
-type Props = {
+export function TeamLogo({
+  abbr,
+  size = 24,
+  decorative = true,
+}: {
   abbr: string;
   size?: number;
-  className?: string;
-};
-
-export function TeamLogo({ abbr, size = 24, className = "" }: Props) {
-  const espnAbbr = ABBR_OVERRIDE[abbr] ?? abbr.toLowerCase();
+  /** Set false when the logo is the only thing naming the team. */
+  decorative?: boolean;
+}) {
   return (
-    <Image
-      src={`https://a.espncdn.com/i/teamlogos/nfl/500/${espnAbbr}.png`}
-      alt={`${abbr} logo`}
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`https://a.espncdn.com/i/teamlogos/nfl/500/${ESPN[abbr] ?? abbr.toLowerCase()}.png`}
+      alt={decorative ? "" : (TEAMS[abbr]?.name ?? abbr)}
       width={size}
       height={size}
-      className={className}
-      unoptimized
+      loading="lazy"
+      className="shrink-0 object-contain"
+      style={{ width: size, height: size }}
     />
   );
 }

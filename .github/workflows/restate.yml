@@ -1,0 +1,72 @@
+# Regrade every season after a Formula or schema change, then rebuild the
+# site. Run by hand from the Actions tab right after merging such a change;
+# the weekly workflow only refreshes the current season.
+#
+# Each season is one transaction, so a failed run can simply be started
+# again. The live site keeps its last build until the final step.
+#
+# Uses the same secrets as weekly.yml (docs/weekly-refresh.md).
+
+name: Restate all seasons
+
+on:
+  workflow_dispatch:
+    inputs:
+      allow_ngs_ahead:
+        description: "Run even if NGS already includes games after the last completed week (Thu-Mon runs; the next weekly run restates them)"
+        required: false
+        type: boolean
+        default: true
+
+# Never at the same time as a weekly run.
+concurrency:
+  group: weekly-grades
+  cancel-in-progress: false
+
+jobs:
+  restate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: pipeline
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      ALLOW_NGS_AHEAD: ${{ inputs.allow_ngs_ahead && '--allow-ngs-ahead' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install pipeline
+        run: uv sync --extra ingest --locked
+
+      - name: Resolve the current season
+        run: |
+          # January/February belong to the previous season.
+          season=$(date -u +%Y)
+          if [ "$(date -u +%-m)" -le 2 ]; then season=$((season - 1)); fi
+          echo "SEASON=$season" >> "$GITHUB_ENV"
+          echo "PIPELINE_CACHE_DIR=$RUNNER_TEMP/nflgrades-cache" >> "$GITHUB_ENV"
+
+      - name: Apply migrations
+        run: uv run --locked nflgrades migrate
+
+      - name: Regrade completed seasons
+        run: uv run --locked nflgrades restate --first 2016 --last "$((SEASON - 1))"
+
+      - name: Refresh the current season
+        run: uv run --locked nflgrades weekly --season "$SEASON" $ALLOW_NGS_AHEAD
+
+      - name: Rebuild the website
+        working-directory: .
+        env:
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 10 \
+            --retry-all-errors -X POST "$VERCEL_DEPLOY_HOOK"
+          echo

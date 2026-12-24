@@ -1,22 +1,23 @@
 # Methodology
 
-This document is the source of truth for how grades are computed. The
-`/methodology` page on the site renders from here. If you change how grades
-work, update this file first. For the full decision record behind any
+This document is the source of truth for how grades are computed. The site's
+`/methodology` page is a shorter version for fans, written by hand in
+`web/src/app/methodology/page.tsx`. If you change how grades work, update
+this file first, then that page. For the full decision record behind any
 specific choice, each section links out to the relevant ADR.
 
-## Scope (v1)
+## Scope
 
 - **Time range:** 2016-present. QB, RB, WR, TE, K and P are graded for
-  2016-2025; CB, S, EDGE, iDL, LB and OL for 2018-2025 (PFR advanced
+  2016 on; CB, S, EDGE, iDL, LB and OL for 2018 on (PFR advanced
   defense and pass-rush data start in 2018).
 - **Positions graded:** QB, RB, WR, TE, CB, S, EDGE, iDL, LB, K, P, plus
   OL as a team-level unit (see [§Position tiers](#position-tiers)).
-- **Depth charts:** end-of-most-recent-regular-season snapshots (no live
-  in-season scraping).
-- **Opponent adjustment:** not applied in v1 — v1 favors
-  explainability over full context adjustment; v2 adds it. See
-  [ADR-0013 §Explicitly deferred](#adr-0013).
+- **Opponent adjustment:** per-play offensive stats are adjusted for the
+  defense faced ([ADR-0033](adr/0033-opponent-adjustment.md)).
+- **Two numbers:** a *season grade* says how a player played that year. The
+  *Rating* estimates how good he is from up to four seasons
+  ([ADR-0034](adr/0034-rating-and-scale.md)).
 
 ## Position tiers
 
@@ -24,7 +25,7 @@ Position tiers describe the **quality of public data** at each position,
 which bounds how precise a grade at that position can be. This is a
 design tier, not the per-season `data_tier` column (which tracks
 per-season feature availability; see
-[ADR-0003](#adr-0003)).
+[ADR-0003](adr/0003-data-tier-and-qualified-as-first-class-columns.md)).
 
 | Tier | Positions                | Status  | Notes                                     |
 |------|--------------------------|---------|-------------------------------------------|
@@ -43,44 +44,50 @@ For each `(season, position, player)` the pipeline produces one
    the 4th quarter or later with a margin over 21, or in the last 5
    minutes of the 4th with a margin over 14, are dropped
    (`grading/filters.py`, ADR-0013). Win probability is not used.
-3. **Empirical Bayes shrinkage** toward positional mean, weighted by
-   snaps / opportunities. Shrinkage strengths `k` are hand-tuned per
-   component using year-over-year reliability. See
-   [ADR-0013](#adr-0013), [ADR-0014](#adr-0014),
-   [ADR-0015](#adr-0015), [ADR-0016](#adr-0016).
-4. **Z-score within (season, position)** using the plain (unweighted)
+3. **Adjust for the defense faced** on QB EPA, CPOE and success rate, RB
+   rushing EPA and success rate, and WR/TE EPA and success rate per target
+   ([ADR-0033](adr/0033-opponent-adjustment.md)). The site shows the plain
+   rate.
+4. **Empirical Bayes shrinkage** toward the positional mean, by sample size.
+   Each `k` is measured from split-half reliability: it is the sample at which
+   a stat is half signal, half noise
+   ([ADR-0035](adr/0035-formulas-v2-measured-shrinkage.md)).
+5. **Z-score within (season, position)** using the plain (unweighted)
    mean and sample SD of the qualified players. Every player, qualified
    or not, is z-scored against that distribution.
-5. **Hand-picked weights** combine component z-scores into a composite
-   z. v1 deliberately chose explainable weights over inverse-noise /
-   YoY-stability weights; see
-   [ADR-0013 §Weights](#adr-0013) for the reasoning.
-6. **Composite** = signed weighted sum ÷ sum of |weights|, taken over
+6. **Hand-picked weights** combine component z-scores. They live only in
+   `pipeline/src/nfl_grades/grading/weights.py`, which says how they were
+   chosen.
+7. **Composite** = signed weighted sum ÷ sum of |weights|, taken over
    the components the player actually has. The magnitude-sum denominator
    lets negative-weighted components (fumble rate) contribute their
    designed share. A missing component (no NGS row, drops before 2022,
    RB yards after contact before 2018) drops out and the remaining
    weights are renormalized, rather than being scored as league average
-   ([ADR-0028](#adr-0028)).
-7. **Standardize** the composite: divide it by its SD over the qualified
+   ([ADR-0028](adr/0028-standardize-composite-before-sigmoid.md)).
+8. **Standardize** the composite: divide it by its SD over the qualified
    players of that position-season, so it has unit SD at every position
-   ([ADR-0028](#adr-0028)). Without this, a position whose components
-   are weakly correlated (LB, S) has a narrow composite and can never
-   reach 90, while one with strongly correlated components (iDL) grades
-   generously. A position-season with fewer than 10 qualified players is
-   not graded at all, rather than grading everyone 50.
+   ([ADR-0028](adr/0028-standardize-composite-before-sigmoid.md)). Without this, positions whose components are
+   weakly correlated (LB, S) could never reach the top of the scale. A
+   position-season with fewer than 10 qualified players is not graded.
 
 ### Composite → grade
 
 ```
-grade = 100 / (1 + exp(-k * (z - z0)))
+grade = 40 + 60 / (1 + exp(-(0.85 z + 0.336)))
 ```
 
-Parameters: `k = 1.15`, `z0 = 0` — tuned so `z = 0 → 50` and
-`z = +2 → ≈90`. Bounded 0–100. Because `z` is the standardized composite,
-a 90 (`z ≈ 1.91`) is about the 97th percentile of qualified players at
-every position and season. See [ADR-0008](#adr-0008) for the parameter
-selection and [ADR-0028](#adr-0028) for the standardization.
+| z | Grade | |
+|---|---|---|
+| +2 | 93 | |
+| +1 | 86 | |
+| 0 | 75 | average starter |
+| -1 | 62 | |
+| -2 | 52 | |
+
+Grades run from 40 to 100. Season grades, team grades and Ratings share the
+curve ([ADR-0034](adr/0034-rating-and-scale.md)). Because `z` is standardized,
+a grade means the same distance from the pack at every position and season.
 
 ## Qualification thresholds
 
@@ -114,89 +121,73 @@ Blocking TEs (<15 targets) have no `season_grades` row; their season
 is visible on team rosters but they are not ranked against receiving
 TEs.
 
+## Which position a player is graded at
+
+The roster position, with two corrections:
+
+- 3-4 defensive ends are graded at iDL
+  ([ADR-0030](adr/0030-3-4-defensive-ends-are-idl.md)).
+- Edge rushers listed at LB are graded at EDGE, by coverage rate and PFF's
+  position code, never by pressures
+  ([ADR-0032](adr/0032-edge-rushers-by-role.md)).
+
 ## Role-specific grading (TE only)
 
 TE v1 is the one position where role changes the composite. See
-[ADR-0016](#adr-0016):
+[ADR-0016](adr/0016-te-v1-grading-formula.md):
 
-- `receiving_te` / `balanced_te`: full 6-component composite.
+- `receiving_te` / `balanced_te`: the full composite.
 - `blocking_te`: same components, but `te_target_earn_rate` is stored
-  (`used_in_composite = false`) and its weight is redistributed to
-  EPA/target and YAC-over-expected in proportion. A pure blocker
+  (`used_in_composite = false`) and the other weights are renormalized. A pure blocker
   shouldn't be penalized for low target earn rate — that's the job.
 
 Role is stored on `season_grades.role`; the reason for any data-tier
 bump is stored on `season_grades.data_tier_reason`.
 
-## Career grade
+## Rating
 
-1-D Kalman filter treating each season grade as a noisy observation
-of evolving true skill. Output: posterior mean (grade) and posterior
-standard deviation (uncertainty). Rendered as `93 ± 4`.
-
-Not yet implemented in the current build. Season grades now cover
-2016-2025 (ten seasons), so career grades are unblocked and become the
-next grading workstream.
+One row per player per season in `player_ratings`, computed in
+`pipeline/src/nfl_grades/career/` ([ADR-0034](adr/0034-rating-and-scale.md)).
+A Gaussian model combines up to four seasons ending at that one. Recent and
+fuller seasons count more, and how far a single season moves the Rating
+depends on how steady the position is. The likely range is one posterior SD
+either side. OL has no Rating.
 
 ## Cross-position comparability
 
-- **Ordinally comparable**: a 90 is ~97th percentile of qualified
-  players at every graded position and season, because the composite is
-  standardized before the sigmoid ([ADR-0028](#adr-0028)).
+- **Ordinally comparable**: a 90 is the same distance above an average
+  starter at every graded position and season
+  ([ADR-0028](adr/0028-standardize-composite-before-sigmoid.md)).
 - **NOT cardinally comparable**: a 92 QB contributes more to winning
   than a 92 TE. Positions have different leverage.
-- No combined "best player in NFL" ranking in v1.
+- The site's Top 100 sorts Ratings across positions and says they compare a
+  player with others at his own position.
 
 ## Validation
 
-Run on every grading rebuild:
+`nflgrades evaluate` scores a Formula on seasons it wasn't chosen on
+([ADR-0029](adr/0029-reputation-free-evaluation.md), `docs/grading/audit-playbook.md`). On 2023-2025:
 
-- **Face validity**: top 10 at each position eyeballed. The one
-  published face-check —
-  [ADR-0017](#adr-0017) — identified
-  offense-context contamination in high-volume receivers on bad-QB
-  offenses, documented as a v1 limitation.
-- **Year-over-year correlation**: expected ~0.5–0.6 for QBs, lower
-  for noisier positions. See each grading ADR's §Validation.
-- **Predictive validity**: this-year grades predicting next-year
-  outcomes (pending — unblocked by the 2016-2025 backfill).
-- **External benchmarks**: Pro Bowls, All-Pros, public top-100 lists
-  (pending).
+| | Split-half reliability | Year over year |
+|---|---|---|
+| WR | 0.80 | 0.49 |
+| QB | 0.73 | 0.40 |
+| TE | 0.55 | 0.49 |
+| RB | 0.30 | 0.26 |
 
-## Explicit v1 limitations
+The Rating predicts the next season's grade at 0.46; last season's grade alone
+manages 0.41. Team grades correlate with point differential at 0.87.
 
-- **No opponent adjustment.** Grades reflect raw-context performance,
-  not matchup-adjusted. Per-component pre-adjusted flags
-  (`*_PRE_ADJUSTED` in `pipeline/src/nfl_grades/grading/weights.py`)
-  document which NGS inputs are *already* adjusted upstream so v2
-  doesn't double-adjust.
-- **No QB-context adjustment for receivers.** Per-target efficiency
-  components are treated as receiver skill, so high-volume receivers
-  whose targets are forced by bad QB play grade lower than tape
-  suggests. See
-  [ADR-0017](#adr-0017) for the
-  specific confound and the v1.5 candidate fixes. The player page
-  surfaces this context inline when it applies (Brock Bowers LV 2024,
-  David Njoku CLE 2024, etc.).
-- **No role-based position classification at scale.** TE is the only
-  position that gets a role (`receiving` / `balanced` / `blocking`);
-  WR slot-vs-boundary and RB zone-vs-gap distinctions are deferred.
-- **Depth charts are end-of-season snapshots only.** Not live-updated
-  in-season.
-- **Grades within position only.** A WR 85 and a RB 85 are not the
-  same quality of performance in absolute terms.
+## Limitations
 
-## Deferred (v2+)
-
-- **Unit-level RAPM for opponent adjustment.**
-- **Full hierarchical Bayesian model** with proper per-stat
-  likelihoods.
-- **Role-based positions from snap-level alignment data.**
-- **Live depth chart updates.**
-- **Player comparison tool with trajectories.**
-- **FTN-powered v1.5 for WR/TE** (drop rate, contested catch,
-  created reception, screen-excluded EPA/target). See
-  [2026-04-24 YPRR feasibility memo](../exploration/2026-04-24-yprr-feasibility.md)
-  for the plan shape.
-- **QB-quality-conditional z-scoring** for receiver composites
-  (the real fix for the ADR-0017 confound).
+- **No quarterback or teammate adjustment.** A receiver's efficiency depends
+  on who throws to him ([ADR-0017](adr/0017-v1-face-check-offense-context-contamination.md)). Share of targets, which
+  depends on it less, leads the WR Formula partly for that reason.
+- **Defensive stats aren't adjusted for opponent.** PFR publishes them as
+  season totals.
+- **No blocking data for one player.** OL is a unit grade; TE, RB and WR get
+  no credit for blocking.
+- **Coverage is charged to the nearest defender**, whatever the call was.
+- **Depth charts** refresh weekly in season, and are end-of-season snapshots
+  for past years.
+- **The Rating has no aging curve** and doesn't know about injuries.
