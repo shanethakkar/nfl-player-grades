@@ -41,3 +41,23 @@ export const TEAMS: Record<string, { name: string; color: string }> = {
 export function nickname(abbr: string): string {
   return TEAMS[abbr]?.name.split(" ").pop() ?? abbr;
 }
+
+/** The colour behind a portrait: the team's, with 12% white mixed in (in OKLab). */
+export function tileColor(team: string | null): string {
+  const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const gamma = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+  const hex = TEAMS[team ?? ""]?.color ?? "#333333";
+  const [r, g, b] = [1, 3, 5].map((i) => linear(parseInt(hex.slice(i, i + 2), 16) / 255));
+  // White is (1, 1, 1) in the cone space OKLab is built on, so mix there.
+  const [l, m, s] = [
+    0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b,
+    0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b,
+    0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b,
+  ].map((v) => (0.88 * Math.cbrt(v) + 0.12) ** 3);
+  const rgb = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+  return `rgb(${rgb.map((v) => Math.round(255 * gamma(Math.min(1, Math.max(0, v))))).join(", ")})`;
+}

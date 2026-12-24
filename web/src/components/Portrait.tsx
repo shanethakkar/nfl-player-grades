@@ -1,5 +1,5 @@
 import { TeamLogo } from "@/components/TeamLogo";
-import { TEAMS } from "@/lib/teams";
+import { tileColor } from "@/lib/teams";
 
 /**
  * A player's pixel portrait on his team's colour. Without a portrait, the
@@ -29,9 +29,7 @@ export function Portrait({
   return (
     <span
       className={`flex shrink-0 items-end justify-center overflow-hidden ${className}`}
-      style={{
-        backgroundColor: `color-mix(in oklab, ${TEAMS[team ?? ""]?.color ?? "#333"} 88%, white)`,
-      }}
+      style={{ backgroundColor: tileColor(team) }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img

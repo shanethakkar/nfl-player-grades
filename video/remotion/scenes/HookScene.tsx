@@ -80,7 +80,7 @@ export function HookScene() {
             marginBottom: 4,
           }}
         >
-          <Logo size={72} />
+          <Logo size={75} />
         </div>
         <div
           style={{

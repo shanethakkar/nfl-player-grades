@@ -13,6 +13,9 @@ const config: Config = {
         ink: "#f4f4f2",
         soft: "#b3b3af",
         dim: "#8c8c88",
+        // The logo's green, also the top grade colour. On the page, green means
+        // a good grade, so don't use it for buttons or links.
+        brand: "#34d399",
       },
       transitionTimingFunction: {
         out: "cubic-bezier(0.23, 1, 0.32, 1)",

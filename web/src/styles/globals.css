@@ -13,6 +13,10 @@
     font-size: 16px;
     line-height: 1.5;
   }
+  ::selection {
+    background: theme("colors.brand");
+    color: theme("colors.page");
+  }
   :focus-visible {
     outline: 2px solid theme("colors.ink");
     outline-offset: 2px;

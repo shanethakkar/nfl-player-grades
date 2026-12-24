@@ -1,3 +1,5 @@
+<img src="web/public/logo.svg" width="75" alt="">
+
 # NFL Player Grades
 
 [nfl-grades.shanethakkar.com](https://nfl-grades.shanethakkar.com) rates every NFL player and team from public play-by-play data.

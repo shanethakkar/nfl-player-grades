@@ -54,7 +54,7 @@ export function OutroScene() {
           gap: 24,
         }}
       >
-        <Logo size={88} />
+        <Logo size={90} />
         <div
           style={{
             fontFamily,
