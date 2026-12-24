@@ -2,7 +2,8 @@
 
 1. Pick players: everyone ranked this season, plus every current starter. Offensive linemen aren't shown, so they're left out.
 2. Look up each player's NFL headshot in the nflverse players file.
-3. Draw it with Replicate `fofr/face-to-many`, in his team's colours.
+3. Draw it with Replicate `fofr/face-to-many`, in his team's colours and with
+   the skin tone measured in the photo.
 4. Remove the background with `851-labs/background-remover`.
 5. Save web/public/portraits/{gsis_id}.webp, and record the team whose jersey
    it shows in web/src/lib/portraits.json. The site only shows a portrait
@@ -28,6 +29,7 @@ from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
@@ -119,7 +121,7 @@ POSITION_NAMES: dict[str, str] = {
     "P":    "punter",
 }
 
-PROMPT_VERSION = "G"
+PROMPT_VERSION = "H"
 
 NEGATIVE_PROMPT = (
     "collared shirt, dress shirt, photograph, photorealistic, blurry, "
@@ -129,17 +131,48 @@ NEGATIVE_PROMPT = (
 )
 
 
-def _build_prompt(position_label: str, team_abbr: str) -> str:
+# Left to itself the model lightens dark skin, so the prompt names the tone
+# measured in the photo: (CIELAB lightness below, words). From 49
+# up, dimly lit photos of white players overlap, so those get no hint.
+SKIN_TONES = (
+    (32, "very dark brown skin"),
+    (41, "dark brown skin"),
+    (48, "brown skin"),
+)
+
+
+def _skin_lightness(photo: Image.Image) -> float:
+    """Median CIELAB lightness of the cheeks and nose in an NFL headshot."""
+    w, h = photo.size
+    left = (w - min(w, h)) / 2
+    side = min(w, h)
+    box = (left + 0.42 * side, 0.36 * side, left + 0.58 * side, 0.46 * side)
+    rgb = np.asarray(photo.convert("RGB").crop(tuple(map(round, box)))) / 255
+    linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    y = float(np.median(linear @ [0.2126, 0.7152, 0.0722]))
+    return 116 * y ** (1 / 3) - 16 if y > 0.008856 else 903.3 * y
+
+
+def _build_prompt(
+    position_label: str, team_abbr: str, skin_lightness: float
+) -> tuple[str, str]:
+    """The prompt and negative prompt for one player."""
     position_name = POSITION_NAMES.get(position_label, position_label.lower())
     colors, accent = TEAM_PROMPT_COLORS.get(
         team_abbr, ("team colors", "team-color shoulder accents")
     )
-    return (
+    skin = next((words for top, words in SKIN_TONES if skin_lightness < top), None)
+    prompt = (
         f"16-bit pixel art portrait of an NFL {position_name}, head and "
-        "shoulders, retro video game character art, (natural skin tone:1.3), "
+        "shoulders, retro video game character art, "
+        f"({skin or 'natural skin tone'}:1.3), "
         f"(natural hair color:1.3). Football jersey colored {colors} with "
         f"{accent}. Plain background."
     )
+    negative = NEGATIVE_PROMPT
+    if skin:
+        negative += ", (pale skin, light skin, orange skin:1.2), overexposed face"
+    return prompt, negative
 
 
 # --- Player resolution -----------------------------------------------------
@@ -295,14 +328,18 @@ class _Pace:
 
 
 def _draw(pace: _Pace, target: HeadshotTarget, seed: int) -> Image.Image:
+    # The CDN resizes on request; the full photo is over a megabyte.
+    small = target.source_url.replace("f_auto,q_auto", "f_png,w_320")
+    lightness = _skin_lightness(Image.open(BytesIO(_download(small))))
+    prompt, negative = _build_prompt(target.position, target.team_abbr, lightness)
     pace.wait()
     drawn = _run_model(
         FACE_TO_MANY,
         {
             "image": target.source_url,
             "style": "Pixels",
-            "prompt": _build_prompt(target.position, target.team_abbr),
-            "negative_prompt": NEGATIVE_PROMPT,
+            "prompt": prompt,
+            "negative_prompt": negative,
             "prompt_strength": 4.5,
             "denoising_strength": 0.65,
             "instant_id_strength": 0.85,
