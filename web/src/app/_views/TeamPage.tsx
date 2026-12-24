@@ -104,10 +104,7 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
         </div>
 
         <div>
-          <h2 className="flex justify-between border-b border-line pb-3 text-[18px] font-semibold">
-            Strongest to weakest
-            <span className="text-[14px] font-normal text-soft">Rank among teams</span>
-          </h2>
+          <h2 className="border-b border-line pb-3 text-[18px] font-semibold">Strongest to weakest</h2>
           <ul className="grid gap-x-10 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-6">
             {ranked.map((u) => (
               <li key={u.position} className="border-b border-line">

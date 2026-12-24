@@ -16,10 +16,6 @@ export default function MethodologyPage() {
   return (
     <main className="shell pt-6 sm:pt-10">
       <h1 className="h1 max-w-[16ch]">How the grades work</h1>
-      <p className="mt-5 max-w-[60ch] text-[18px] leading-relaxed text-soft">
-        Every NFL play leaves data behind. The site turns it into two numbers per player: a grade for each
-        season, and a rating for how good he is overall.
-      </p>
 
       <Section title="The scale">
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

@@ -24,13 +24,8 @@ export async function TeamsPage({ season }: { season?: number }) {
   const [rows, week] = await Promise.all([getTeamBoard(year), getThroughWeek(year)]);
   return (
     <main className="shell pt-6 sm:pt-10">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-        <div>
-          <h1 className="h1">Teams</h1>
-          <p className="mt-3 max-w-[62ch] text-soft">
-            Built from how each team&rsquo;s players graded in {year}, weighted by who played most.
-          </p>
-        </div>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-5">
+        <h1 className="h1">Teams</h1>
         <div className="flex items-center gap-4">
           <span className="text-soft">{progress(week)}</span>
           <SelectNav

@@ -48,17 +48,8 @@ export async function BoardPage({ positionKey, season }: { positionKey: string |
 
   return (
     <main className="shell pt-6 sm:pt-10">
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-        <div>
-          <h1 className="h1">{info?.many ?? `Top ${TOP} players`}</h1>
-          <p className="mt-3 max-w-[72ch] text-soft [text-wrap:pretty]">
-            {key === "OL"
-              ? "Lines are graded as a unit, because no public data separates the five blockers."
-              : key
-                ? `Rating is how good he is, using up to four seasons. The ${year} grade is this season alone.`
-                : "Each rating compares a player with others at his own position."}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-5">
+        <h1 className="h1">{info?.many ?? `Top ${TOP} players`}</h1>
         <div className="flex items-center gap-4">
           <span className="text-soft">{progress(week)}</span>
           <SelectNav

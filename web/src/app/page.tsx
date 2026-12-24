@@ -6,7 +6,7 @@ import { Portrait } from "@/components/Portrait";
 import { SearchBox } from "@/components/SearchBox";
 import { TeamLogo } from "@/components/TeamLogo";
 import { getLeaders, getMovers, type Mover } from "@/lib/data/home";
-import { getSeasons, getThroughWeek } from "@/lib/data/seasons";
+import { getSeasons } from "@/lib/data/seasons";
 import { getTeamBoard } from "@/lib/data/team";
 import { fmtGrade } from "@/lib/grade";
 import { boardHref, teamHref } from "@/lib/paths";
@@ -17,11 +17,10 @@ import { nickname } from "@/lib/teams";
 
 export default async function HomePage() {
   const [season] = await getSeasons();
-  const [leaders, movers, teams, week] = await Promise.all([
+  const [leaders, movers, teams] = await Promise.all([
     getLeaders(season, 5),
     getMovers(season, 5),
     getTeamBoard(season),
-    getThroughWeek(season),
   ]);
   const cast = leaders.filter((l) => !["OL", "K", "P"].includes(l.position));
 
@@ -30,11 +29,7 @@ export default async function HomePage() {
       <section className="grid items-center gap-10 pt-6 sm:pt-10 lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)] lg:gap-14 lg:pt-6">
         <div>
           <h1 className="display text-[clamp(42px,6.2vw,80px)]">How good is every NFL player?</h1>
-          <p className="mt-6 max-w-[42ch] text-[18px] leading-relaxed text-soft">
-            One rating for each, built from public play-by-play data. An average starter is a 75.{" "}
-            {week == null ? `Final for ${season}.` : `Updated through week ${week}.`}
-          </p>
-          <div className="mt-8 max-w-[480px]">
+          <div className="mt-9 max-w-[480px]">
             <SearchBox />
           </div>
         </div>

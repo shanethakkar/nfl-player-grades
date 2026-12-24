@@ -111,9 +111,10 @@ export function SeasonExplorer({ seasons }: { seasons: PlayerSeason[] }) {
           </h3>
           <Grade value={s.grade} className="mt-3 block text-[72px]" />
           <p className="mt-3 text-soft">
-            {s.gradeRank
-              ? `${ordinal(s.gradeRank)} of ${s.field} ranked ${info.many.toLowerCase()}${s.team ? `, with the ${nickname(s.team)}` : ""}.`
-              : `Not ranked${s.team ? ` with the ${nickname(s.team)}` : ""}. A full season needs at least ${info.minimum}.`}
+            {[s.team && nickname(s.team), s.gradeRank ? `${ordinal(s.gradeRank)} of ${s.field}` : "limited snaps"]
+              .filter(Boolean)
+              .join(", ")
+              .replace(/^l/, "L")}
           </p>
           <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-4">
             {info.box
@@ -148,7 +149,6 @@ export function SeasonExplorer({ seasons }: { seasons: PlayerSeason[] }) {
                         {c.label}
                         <span className="tabular-nums text-soft max-sm:hidden">{c.format(v.value)}</span>
                       </div>
-                      <p className="mt-0.5 text-[14px] leading-snug text-soft">{c.about}</p>
                     </div>
                     <span className="tabular-nums text-soft sm:hidden">{c.format(v.value)}</span>
                     <div className="flex items-center gap-3 max-sm:col-span-2">

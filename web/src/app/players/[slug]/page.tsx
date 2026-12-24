@@ -116,24 +116,16 @@ export default async function PlayerPage({ params }: Props) {
                     of {now.field} {info.many.toLowerCase()}
                   </>
                 ) : (
-                  `Not enough snaps in ${now.season} to be ranked`
+                  "Not ranked"
                 )}
               </p>
             </div>
             <div className="mt-5">
               <RangeBar rating={now.rating} low={now.low!} high={now.high!} thick />
             </div>
-            <p className="mt-4 text-soft">
-              Most likely between {fmtGrade(now.low)} and {fmtGrade(now.high)}, based on{" "}
-              {now.seasonsUsed === 1 ? "one season" : `${now.seasonsUsed} seasons`}. The line marks an
-              average starter, 75.
-            </p>
           </div>
         ) : (
-          <p className="max-w-[44ch] text-soft">
-            {player.name} hasn&rsquo;t played enough lately for an overall rating. His season grades are
-            below.
-          </p>
+          <p className="text-soft">Not enough recent snaps for a rating</p>
         )}
       </section>
 

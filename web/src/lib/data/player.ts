@@ -24,7 +24,6 @@ export type PlayerSeason = {
   /** Ranked players at the position that season. */
   field: number;
   /** Seasons the rating rests on. */
-  seasonsUsed: number | null;
   box: Record<string, number | null>;
   stats: Record<string, StatValue & { beats: number }>;
 };
@@ -99,7 +98,7 @@ export const getPlayer = memoizeForBuild(async (slug: string): Promise<PlayerPro
   const [rows, peers] = await Promise.all([
     sql`
       SELECT sg.season, sg.position, ${teamOf()} AS team, sg.composite_grade, sg.qualified,
-             sg.through_week, r.rating, r.rating_low, r.rating_high, r.rating_z, r.n_seasons, r.ranked,
+             sg.through_week, r.rating, r.rating_low, r.rating_high, r.rating_z, r.ranked,
              ${HAS_BOX} AS box,
              (SELECT count(*) FROM season_grades x
                WHERE x.season = sg.season AND x.position = sg.position AND x.qualified) AS field,
@@ -137,7 +136,6 @@ export const getPlayer = memoizeForBuild(async (slug: string): Promise<PlayerPro
       high: num(r.rating_high),
       ratingRank: r.ranked ? Number(r.better_ratings) + 1 : null,
       field: Number(r.field),
-      seasonsUsed: num(r.n_seasons),
       box: toBox(r.position, r.box),
       stats: Object.fromEntries(
         components
