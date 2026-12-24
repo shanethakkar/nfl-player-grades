@@ -1,0 +1,62 @@
+import { memoizeForBuild } from "@/lib/build-memo";
+import { sql } from "@/lib/db";
+import { POSITIONS } from "@/lib/positions";
+
+import { type BoardRow, getBoard } from "./board";
+import { type Person, toPerson } from "./people";
+
+export type Leader = BoardRow & { position: string };
+
+/** Top players at every position, in the site's position order. */
+export const getLeaders = memoizeForBuild(
+  async (season: number, count: number): Promise<{ position: string; players: BoardRow[] }[]> => {
+    const boards = await Promise.all(POSITIONS.map((p) => getBoard(season, p.key)));
+    return POSITIONS.map((p, i) => ({
+      position: p.key as string,
+      players: boards[i].filter((r) => r.ranked).slice(0, count),
+    })).filter((l) => l.players.length > 0);
+  },
+);
+
+export type Mover = Person & { position: string; before: number; now: number };
+
+/**
+ * Biggest changes in Rating among players ranked in both seasons. Ratings,
+ * not season grades: a season grade can jump on luck alone.
+ */
+export const getMovers = memoizeForBuild(
+  async (season: number, count: number): Promise<{ up: Mover[]; down: Mover[] }> => {
+    const rows = await sql`
+      SELECT p.player_id, p.full_name, p.slug, p.gsis_id, sg.team_abbr AS team, a.position,
+             b.rating AS before, a.rating AS now
+      FROM player_ratings a
+      JOIN player_ratings b
+        ON b.player_id = a.player_id AND b.position = a.position AND b.season = a.season - 1
+      JOIN season_grades sg
+        ON sg.player_id = a.player_id AND sg.position = a.position AND sg.season = a.season
+      JOIN players p ON p.player_id = a.player_id
+      WHERE a.season = ${season} AND a.ranked AND b.ranked AND a.position NOT IN ('K', 'P')
+      ORDER BY a.rating - b.rating DESC
+    `;
+    const movers = rows.map((r) => ({
+      ...toPerson(r as never),
+      position: r.position,
+      before: Number(r.before),
+      now: Number(r.now),
+    }));
+    return { up: movers.slice(0, count), down: movers.slice(-count).reverse() };
+  },
+);
+
+/** The best Ratings across positions. Kickers, punters and lines have their own lists. */
+export const getTopPlayers = memoizeForBuild(
+  async (season: number, count: number): Promise<Leader[]> => {
+    const keys = POSITIONS.map((p) => p.key).filter((k) => !["OL", "K", "P"].includes(k));
+    const boards = await Promise.all(keys.map((k) => getBoard(season, k)));
+    return boards
+      .flatMap((rows, i) => rows.map((r) => ({ ...r, position: keys[i] as string })))
+      .filter((r) => r.ranked && r.rating != null)
+      .sort((a, b) => b.rating! - a.rating!)
+      .slice(0, count);
+  },
+);

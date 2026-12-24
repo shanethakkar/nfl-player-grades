@@ -49,6 +49,8 @@ data/
 # repo for reproducibility (Pro Bowl rosters from Wikipedia, etc.)
 !pipeline/data/
 !pipeline/data/*.csv
+# Source code, not data.
+!web/src/lib/data/
 
 # Pipeline parquet cache + manifest + one-off backfill logs.
 # Per ADR-0009, raw nflverse pulls live on disk here (not in git).

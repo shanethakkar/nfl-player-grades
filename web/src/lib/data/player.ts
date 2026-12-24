@@ -1,0 +1,208 @@
+import { memoizeForBuild } from "@/lib/build-memo";
+import { sql } from "@/lib/db";
+import { position } from "@/lib/positions";
+import { direction } from "@/lib/scale";
+
+import { type StatValue, toStats } from "./board";
+import { toBox } from "./box";
+import { num, type Person, portraitFor, teamOf } from "./people";
+
+export type PlayerSeason = {
+  season: number;
+  position: string;
+  team: string | null;
+  grade: number;
+  ranked: boolean;
+  /** Last week included, for a season in progress. */
+  throughWeek: number | null;
+  /** Where the season grade placed among ranked players. */
+  gradeRank: number | null;
+  rating: number | null;
+  low: number | null;
+  high: number | null;
+  ratingRank: number | null;
+  /** Ranked players at the position that season. */
+  field: number;
+  /** Seasons the rating rests on. */
+  seasonsUsed: number | null;
+  box: Record<string, number | null>;
+  stats: Record<string, StatValue & { beats: number }>;
+};
+
+export type PlayerProfile = Person & {
+  slug: string;
+  /** The team he's on now, which may differ from his latest graded season. */
+  birthDate: string | null;
+  height: number | null;
+  weight: number | null;
+  draft: { year: number; round: number | null; pick: number | null } | null;
+  seasons: PlayerSeason[];
+};
+
+/** Players with at least one graded season: everyone who gets a page. */
+export const getPlayerSlugs = memoizeForBuild(async (): Promise<string[]> => {
+  const rows = await sql<{ slug: string }[]>`
+    SELECT DISTINCT p.slug FROM season_grades JOIN players p USING (player_id) ORDER BY p.slug
+  `;
+  return rows.map((r) => r.slug);
+});
+
+// ---------------------------------------------------------------------------
+// Whole-league lookups, read once per build worker. Kept out of
+// memoizeForBuild because re-parsing them for every player page is slow.
+// ---------------------------------------------------------------------------
+
+function once<T>(load: () => Promise<T>): () => Promise<T> {
+  let value: Promise<T> | undefined;
+  return () => (value ??= load());
+}
+
+/** Sorted z-scores of ranked players, by season and component. */
+const peerScores = once(async () => {
+  const rows = await sql<{ season: number; name: string; zs: number[] }[]>`
+    SELECT c.season, c.component_name AS name, array_agg(c.z_score ORDER BY c.z_score) AS zs
+    FROM stat_components c
+    JOIN season_grades sg USING (player_id, season)
+    WHERE sg.qualified AND c.used_in_composite AND c.z_score IS NOT NULL
+    GROUP BY 1, 2
+  `;
+  return new Map(rows.map((r) => [`${r.season} ${r.name}`, r.zs.map(Number)]));
+});
+
+/** Percent of ranked players this score beats. */
+function beats(peers: number[] | undefined, z: number, sign: 1 | -1): number {
+  if (!peers?.length) return 50;
+  const worse = peers.filter((p) => p * sign < z * sign).length;
+  const same = peers.filter((p) => p === z).length;
+  return Math.round((100 * worse) / Math.max(1, peers.length - (same > 0 ? 1 : 0)));
+}
+
+const HAS_BOX = sql`
+  CASE sg.position
+    WHEN 'QB' THEN (SELECT to_jsonb(b) FROM qb_season_stats b WHERE b.player_id = sg.player_id AND b.season = sg.season)
+    WHEN 'RB' THEN (SELECT to_jsonb(b) FROM skill_player_season_stats b WHERE b.player_id = sg.player_id AND b.season = sg.season)
+    WHEN 'WR' THEN (SELECT to_jsonb(b) FROM skill_player_season_stats b WHERE b.player_id = sg.player_id AND b.season = sg.season)
+    WHEN 'TE' THEN (SELECT to_jsonb(b) FROM skill_player_season_stats b WHERE b.player_id = sg.player_id AND b.season = sg.season)
+    WHEN 'K' THEN (SELECT to_jsonb(b) FROM kicker_stats b WHERE b.player_id = sg.player_id AND b.season = sg.season)
+    WHEN 'P' THEN (SELECT to_jsonb(b) FROM punter_stats b WHERE b.player_id = sg.player_id AND b.season = sg.season)
+    ELSE (SELECT to_jsonb(b) FROM defensive_player_season_stats b WHERE b.player_id = sg.player_id AND b.season = sg.season)
+  END`;
+
+export const getPlayer = memoizeForBuild(async (slug: string): Promise<PlayerProfile | null> => {
+  const [p] = await sql`
+    SELECT p.*, t.abbr AS team, p.birth_date::text AS born
+    FROM players p LEFT JOIN teams t ON t.team_id = p.current_team_id
+    WHERE p.slug = ${slug}
+  `;
+  if (!p) return null;
+
+  const [rows, peers] = await Promise.all([
+    sql`
+      SELECT sg.season, sg.position, ${teamOf()} AS team, sg.composite_grade, sg.qualified,
+             sg.through_week, r.rating, r.rating_low, r.rating_high, r.rating_z, r.n_seasons, r.ranked,
+             ${HAS_BOX} AS box,
+             (SELECT count(*) FROM season_grades x
+               WHERE x.season = sg.season AND x.position = sg.position AND x.qualified) AS field,
+             (SELECT count(*) FROM season_grades x
+               WHERE x.season = sg.season AND x.position = sg.position AND x.qualified
+                 AND x.composite_grade > sg.composite_grade) AS better_grades,
+             (SELECT count(*) FROM player_ratings x
+               WHERE x.season = sg.season AND x.position = sg.position AND x.ranked
+                 AND x.rating > r.rating) AS better_ratings,
+             (SELECT jsonb_agg(jsonb_build_object('name', c.component_name, 'raw', c.raw_value, 'z', c.z_score))
+                FROM stat_components c
+               WHERE c.player_id = sg.player_id AND c.season = sg.season AND c.used_in_composite) AS components
+      FROM season_grades sg
+      LEFT JOIN player_ratings r USING (player_id, season, position)
+      WHERE sg.player_id = ${p.player_id}
+      ORDER BY sg.season DESC, sg.qualified DESC, sg.composite_grade DESC
+    `,
+    peerScores(),
+  ]);
+  if (rows.length === 0) return null;
+
+  const seasons = rows.map((r): PlayerSeason => {
+    const components: { name: string; raw: number | null; z: number | null }[] = r.components ?? [];
+    const stats = toStats(r.position, components);
+    return {
+      season: Number(r.season),
+      position: r.position,
+      team: r.team,
+      grade: Number(r.composite_grade),
+      ranked: r.qualified,
+      throughWeek: num(r.through_week),
+      gradeRank: r.qualified ? Number(r.better_grades) + 1 : null,
+      rating: num(r.rating),
+      low: num(r.rating_low),
+      high: num(r.rating_high),
+      ratingRank: r.ranked ? Number(r.better_ratings) + 1 : null,
+      field: Number(r.field),
+      seasonsUsed: num(r.n_seasons),
+      box: toBox(r.position, r.box),
+      stats: Object.fromEntries(
+        components
+          .filter((c) => c.name in stats)
+          .map((c) => [
+            c.name,
+            {
+              ...stats[c.name],
+              beats: beats(peers.get(`${r.season} ${c.name}`), Number(c.z), direction(r.position, c.name)),
+            },
+          ]),
+      ),
+    };
+  });
+
+  const team = p.team ?? seasons[0].team;
+  return {
+    id: Number(p.player_id),
+    slug,
+    name: p.full_name,
+    href: `/players/${slug}`,
+    team,
+    portrait: portraitFor(p.gsis_id, team),
+    birthDate: p.born,
+    height: num(p.height_inches),
+    weight: num(p.weight_lbs),
+    draft: p.draft_year
+      ? { year: Number(p.draft_year), round: num(p.draft_round), pick: num(p.draft_pick) }
+      : null,
+    seasons,
+  };
+});
+
+export type SearchHit = {
+  name: string;
+  href: string;
+  team: string | null;
+  portrait: string | null;
+  position: string;
+  rating: number | null;
+};
+
+/** Every player with a page: current players first, best Rating first. */
+export const getSearchIndex = memoizeForBuild(async (): Promise<SearchHit[]> => {
+  const rows = await sql`
+    SELECT * FROM (
+      SELECT DISTINCT ON (p.player_id)
+             p.full_name, p.slug, p.gsis_id, sg.position, sg.season, r.rating,
+             ${teamOf()} AS team
+      FROM season_grades sg
+      JOIN players p ON p.player_id = sg.player_id
+      LEFT JOIN player_ratings r
+        ON r.player_id = sg.player_id AND r.season = sg.season AND r.position = sg.position
+      ORDER BY p.player_id, sg.season DESC, r.rating DESC NULLS LAST
+    ) latest
+    ORDER BY season DESC, rating DESC NULLS LAST
+  `;
+  const newest = rows[0]?.season;
+  return rows.map((r) => ({
+    name: r.full_name,
+    href: `/players/${r.slug}`,
+    team: r.team,
+    portrait: portraitFor(r.gsis_id, r.team),
+    position: position(r.position).tab,
+    // An old rating isn't comparable with today's, so only show current ones.
+    rating: r.season === newest && r.rating != null ? Math.round(r.rating) : null,
+  }));
+});
