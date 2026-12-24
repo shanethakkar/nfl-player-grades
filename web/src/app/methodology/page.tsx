@@ -42,18 +42,18 @@ export default function MethodologyPage() {
         </Text>
       </Section>
 
-      <Section title="Season grade and rating">
+      <Section title="Overall and season grades">
         <Text>
           <p>
             A season grade says how a player played that year. It ignores everything before it.
           </p>
           <p>
-            The rating is the best estimate of how good he is right now. It uses up to four seasons, counts
+            Overall is the best estimate of how good he is right now. It uses up to four seasons, counts
             recent ones more, and trusts a full season more than a partial one. A player with little on record
             starts near 75 and moves as the evidence builds.
           </p>
           <p>
-            Each rating comes with a range. About two times in three, his true level should fall inside it. A
+            Each overall comes with a likely range. About two times in three, his true level should fall inside it. A
             wide range means the data can&rsquo;t say much yet.
           </p>
         </Text>
@@ -94,14 +94,14 @@ export default function MethodologyPage() {
       <Section title="How well it holds up">
         <Text>
           <p>
-            I tested the ratings by asking them to predict the next season&rsquo;s grade for 2023 to 2025. The
+            I tested the overall grades by asking them to predict the next season&rsquo;s grade for 2023 to 2025. The
             correlation was 0.46, where 1 is perfect and 0 is no better than guessing. Using only the previous
             season&rsquo;s grade gives 0.41.
           </p>
           <p>
             Players change teams, get hurt and age, so nothing predicts the next season closely. Some positions
             are also harder to judge than others. Cornerbacks, linebackers and kickers swing from year to year,
-            so their ratings stay closer to 75. Interior linemen and tight ends are the steadiest.
+            so their overall grades stay closer to 75. Interior linemen and tight ends are the steadiest.
           </p>
         </Text>
       </Section>

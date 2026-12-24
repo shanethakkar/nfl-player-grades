@@ -7,7 +7,7 @@ export const dynamic = "force-static";
 
 /**
  * The top four at each position. The homepage of shanethakkar.com reads this
- * (`lib/nflGrades.ts` there), so keep the shape: `grade` is the Rating, or the
+ * (`lib/nflGrades.ts` there), so keep the shape: `grade` is Overall, or the
  * unit's season grade for offensive lines.
  */
 export async function GET() {

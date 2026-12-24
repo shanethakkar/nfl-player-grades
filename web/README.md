@@ -36,6 +36,9 @@ web/
   interactivity.
 - **All DB access goes through `src/lib/db.ts`**, from `src/lib/data/`, while
   building. The deployed site never queries the database.
-- **Regular fans first.** Pages lead with the rating and familiar box-score
+- **Regular fans first.** Pages lead with one grade and familiar box-score
   stats. Advanced stats are one click away.
+- **One grade per view.** Lists without a season show Overall (`player_ratings`).
+  Lists for a season, and team pages, show that season's grade. Never put the
+  two side by side, and don't add captions to explain them.
 - **Tailwind for styling.** No CSS-in-JS.

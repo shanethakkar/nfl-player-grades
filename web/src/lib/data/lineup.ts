@@ -6,9 +6,8 @@ import { num, type Person, toPerson } from "./people";
 /** A starter on the field. */
 export type Starter = Person & {
   spot: string;
-  rating: number | null;
-  /** The season the rating is from, when it isn't the one being shown. */
-  ratingFrom: number | null;
+  /** His grade for the season being shown. */
+  grade: number | null;
 };
 
 export type Lineup = {
@@ -28,8 +27,7 @@ export type Lineup = {
 type DepthRow = Person & {
   label: string;
   depth: number;
-  rating: number | null;
-  ratingSeason: number | null;
+  grade: number | null;
 };
 
 // Teams label the same job differently, and what a DE or OLB is depends on
@@ -54,26 +52,25 @@ export const getLineup = memoizeForBuild(
     // the last one for a finished season.
     const rows = await sql`
       SELECT dc.position AS label, dc.depth_order, p.player_id, p.full_name, p.slug, p.gsis_id,
-             t.abbr AS team, r.rating, r.season AS rating_season,
+             t.abbr AS team, g.composite_grade,
              EXISTS (SELECT 1 FROM season_grades x WHERE x.player_id = p.player_id) AS has_page
       FROM depth_charts dc
       JOIN teams t USING (team_id)
       JOIN players p USING (player_id)
       LEFT JOIN LATERAL (
-        SELECT rating, season FROM player_ratings pr
-        WHERE pr.player_id = p.player_id AND pr.season BETWEEN ${season - 1} AND ${season}
-        ORDER BY pr.season DESC, pr.ranked DESC, pr.rating DESC LIMIT 1
-      ) r ON true
+        SELECT composite_grade FROM season_grades sg
+        WHERE sg.player_id = p.player_id AND sg.season = dc.season
+        ORDER BY sg.qualified DESC, sg.confidence DESC LIMIT 1
+      ) g ON true
       WHERE dc.team_id = ${teamId} AND dc.season = ${season} AND dc.week = 99
-      ORDER BY dc.depth_order, r.rating DESC NULLS LAST
+      ORDER BY dc.depth_order, g.composite_grade DESC NULLS LAST
     `;
     if (rows.length === 0) return null;
     const depth: DepthRow[] = rows.map((r) => ({
       ...toPerson(r as never, r.has_page),
       label: r.label,
       depth: Number(r.depth_order),
-      rating: num(r.rating),
-      ratingSeason: num(r.rating_season),
+      grade: num(r.composite_grade),
     }));
 
     const placed = new Set<number>();
@@ -92,8 +89,7 @@ export const getLineup = memoizeForBuild(
             team: d.team,
             portrait: d.portrait,
             spot,
-            rating: d.rating,
-            ratingFrom: d.ratingSeason === season ? null : d.ratingSeason,
+            grade: d.grade,
           };
         });
     const one = (labels: string[], spot: string) => take(labels, 1, spot)[0] ?? null;

@@ -104,7 +104,7 @@ export function SeasonExplorer({ seasons }: { seasons: PlayerSeason[] }) {
       <div className="mt-10 grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]" aria-live="polite">
         <div>
           <h3 className="text-[18px] font-semibold">
-            {s.season} grade
+            {s.season} season
             {s.throughWeek != null && (
               <span className="font-normal text-soft"> through week {s.throughWeek}</span>
             )}
@@ -130,7 +130,7 @@ export function SeasonExplorer({ seasons }: { seasons: PlayerSeason[] }) {
 
         <div>
           <h3 className="flex justify-between border-b border-line pb-3 text-[18px] font-semibold">
-            What&rsquo;s in the grade
+            What&rsquo;s in his {s.season} grade
             <span className="text-[14px] font-normal text-soft">{info.many} he beats</span>
           </h3>
           <ul>

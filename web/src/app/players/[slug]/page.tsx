@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: p.name,
     description:
       now.rating != null
-        ? `${p.name} is rated ${fmtGrade(now.rating)} among NFL ${position(now.position).many.toLowerCase()} for ${now.season}. See his grade for every season and what's behind it.`
+        ? `${p.name} is ${fmtGrade(now.rating)} overall among NFL ${position(now.position).many.toLowerCase()}. See his grade for every season and what's behind it.`
         : `Season grades for ${job} ${p.name}, and what's behind them.`,
   };
 }
@@ -58,7 +58,7 @@ export default async function PlayerPage({ params }: Props) {
   const now = player.seasons[0];
   const info = position(now.position);
   const current = now.season === latest;
-  const board = current && now.ratingRank ? await getBoard(latest, now.position) : [];
+  const board = current && now.ratingRank ? await getBoard(latest, now.position, "rating") : [];
   const at = board.findIndex((r) => r.id === player.id);
   const start = Math.max(0, Math.min(at - 2, board.filter((r) => r.ranked).length - 5));
   const near = at < 0 ? [] : board.slice(start, start + 5);
@@ -103,7 +103,7 @@ export default async function PlayerPage({ params }: Props) {
             <div className="flex items-end justify-between gap-6">
               <div>
                 <h2 className="text-[18px] font-semibold">
-                  {current ? "Rating" : `Last rating, ${now.season}`}
+                  {current ? "Overall" : `Overall, ${now.season}`}
                 </h2>
                 <Grade value={now.rating} className="mt-1 block text-[104px] sm:text-[132px]" />
               </div>
@@ -125,7 +125,7 @@ export default async function PlayerPage({ params }: Props) {
             </div>
           </div>
         ) : (
-          <p className="text-soft">Not enough recent snaps for a rating</p>
+          <p className="text-soft">Not enough recent snaps for an overall grade</p>
         )}
       </section>
 

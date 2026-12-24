@@ -17,7 +17,7 @@ specific choice, each section links out to the relevant ADR.
   defense faced ([ADR-0033](adr/0033-opponent-adjustment.md)).
 - **Two numbers:** a *season grade* says how a player played that year. The
   *Rating* estimates how good he is from up to four seasons
-  ([ADR-0034](adr/0034-rating-and-scale.md)).
+  ([ADR-0034](adr/0034-rating-and-scale.md)). The site calls it Overall.
 
 ## Position tiers
 
@@ -160,8 +160,7 @@ either side. OL has no Rating.
   ([ADR-0028](adr/0028-standardize-composite-before-sigmoid.md)).
 - **NOT cardinally comparable**: a 92 QB contributes more to winning
   than a 92 TE. Positions have different leverage.
-- The site's Top 100 sorts Ratings across positions and says they compare a
-  player with others at his own position.
+- The site's Top 100 sorts Ratings, or one season's grades, across positions.
 
 ## Validation
 

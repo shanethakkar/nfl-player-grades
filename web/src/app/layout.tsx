@@ -14,7 +14,7 @@ const archivo = localFont({
 });
 
 const DESCRIPTION =
-  "How good is every NFL player? One rating for each, built from public play-by-play data and updated every week of the season.";
+  "How good is every NFL player? An overall grade for each, built from public play-by-play data and updated every week of the season.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://nfl-grades.shanethakkar.com"),

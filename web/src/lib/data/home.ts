@@ -2,15 +2,15 @@ import { memoizeForBuild } from "@/lib/build-memo";
 import { sql } from "@/lib/db";
 import { POSITIONS } from "@/lib/positions";
 
-import { type BoardRow, getBoard } from "./board";
+import { type BoardRow, getBoard, type RankBy } from "./board";
 import { type Person, toPerson } from "./people";
 
 export type Leader = BoardRow & { position: string };
 
-/** Top players at every position, in the site's position order. */
+/** Best Overall at every position, in the site's position order. */
 export const getLeaders = memoizeForBuild(
   async (season: number, count: number): Promise<{ position: string; players: BoardRow[] }[]> => {
-    const boards = await Promise.all(POSITIONS.map((p) => getBoard(season, p.key)));
+    const boards = await Promise.all(POSITIONS.map((p) => getBoard(season, p.key, "rating")));
     return POSITIONS.map((p, i) => ({
       position: p.key as string,
       players: boards[i].filter((r) => r.ranked).slice(0, count),
@@ -21,7 +21,7 @@ export const getLeaders = memoizeForBuild(
 export type Mover = Person & { position: string; before: number; now: number };
 
 /**
- * Biggest changes in Rating among players ranked in both seasons. Ratings,
+ * Biggest changes in Overall among players ranked in both seasons. Overall,
  * not season grades: a season grade can jump on luck alone.
  */
 export const getMovers = memoizeForBuild(
@@ -48,15 +48,15 @@ export const getMovers = memoizeForBuild(
   },
 );
 
-/** The best Ratings across positions. Kickers, punters and lines have their own lists. */
+/** The best players across positions. Kickers, punters and lines have their own lists. */
 export const getTopPlayers = memoizeForBuild(
-  async (season: number, count: number): Promise<Leader[]> => {
+  async (season: number, count: number, by: RankBy): Promise<Leader[]> => {
     const keys = POSITIONS.map((p) => p.key).filter((k) => !["OL", "K", "P"].includes(k));
-    const boards = await Promise.all(keys.map((k) => getBoard(season, k)));
+    const boards = await Promise.all(keys.map((k) => getBoard(season, k, by)));
     return boards
       .flatMap((rows, i) => rows.map((r) => ({ ...r, position: keys[i] as string })))
-      .filter((r) => r.ranked && r.rating != null)
-      .sort((a, b) => b.rating! - a.rating!)
+      .filter((r) => r.ranked && r[by] != null)
+      .sort((a, b) => b[by]! - a[by]!)
       .slice(0, count);
   },
 );

@@ -1,15 +1,14 @@
 import type { Route } from "next";
 
 /**
- * Season is part of the path so every page can be built ahead of time. The
- * latest season has the short address: `/position/QB`, not
- * `/season/2026/position/QB`. Older `?season=` links redirect in
- * next.config.mjs.
+ * A leaderboard. Without a season it ranks by Overall: `/position/QB`. With one
+ * it ranks by that season's grade: `/season/2026/position/QB`. The season is
+ * part of the path so every page can be built ahead of time; older `?season=`
+ * links redirect in next.config.mjs.
  */
-export function boardHref(position: string | null, season?: number | null, latest?: number): Route {
-  const past = season != null && season !== latest;
-  if (position === null) return (past ? `/season/${season}` : "/players") as Route;
-  return (past ? `/season/${season}/position/${position}` : `/position/${position}`) as Route;
+export function boardHref(position: string | null, season?: number | null): Route {
+  if (position === null) return (season == null ? "/players" : `/season/${season}`) as Route;
+  return (season == null ? `/position/${position}` : `/season/${season}/position/${position}`) as Route;
 }
 
 export function teamHref(abbr: string, season?: number | null, latest?: number): Route {

@@ -63,7 +63,7 @@ export default async function HomePage() {
 
       <section className="mt-24 sm:mt-32">
         <div className="flex flex-wrap items-end justify-between gap-5">
-          <h2 className="h2">Best at each position</h2>
+          <h2 className="h2">Best overall at each position</h2>
           <MoreLink href="/players">Top 100 players</MoreLink>
         </div>
         <ul className="mt-10 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
@@ -73,7 +73,10 @@ export default async function HomePage() {
                 href={boardHref(key)}
                 className="group flex items-center justify-between border-b border-line pb-3"
               >
-                <h3 className="text-[18px] font-semibold">{position(key).many}</h3>
+                <h3 className="text-[18px] font-semibold">
+                  {position(key).many}
+                  {key === "OL" && <span className="font-normal text-soft"> {season}</span>}
+                </h3>
                 <span className="text-[15px] text-soft underline decoration-white/25 underline-offset-4 group-hover:text-ink">
                   All
                 </span>
@@ -102,7 +105,7 @@ export default async function HomePage() {
       </section>
 
       <section className="mt-24 sm:mt-32">
-        <h2 className="h2">Biggest rating changes</h2>
+        <h2 className="h2">Biggest changes in overall</h2>
         <div className="mt-8 grid gap-x-14 gap-y-10 lg:grid-cols-2">
           <Movers title="Up" movers={movers.up} season={season} />
           <Movers title="Down" movers={movers.down} season={season} />
@@ -112,7 +115,7 @@ export default async function HomePage() {
       {teams.length > 0 && (
         <section className="mt-24 sm:mt-32">
           <div className="flex flex-wrap items-end justify-between gap-5">
-            <h2 className="h2">Top teams</h2>
+            <h2 className="h2">Top teams of {season}</h2>
             <MoreLink href="/teams">All 32 teams</MoreLink>
           </div>
           <ol className="mt-8 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">

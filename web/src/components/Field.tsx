@@ -82,17 +82,15 @@ const shell = (p: Starter, className: string, children: React.ReactNode) =>
     <span className={className}>{children}</span>
   );
 
-const note = (p: Starter) => (p.ratingFrom ? `Rating from ${p.ratingFrom}` : undefined);
-
 function Spot({ p }: { p: Starter }) {
   return shell(
     p,
     "flex w-[104px] flex-col overflow-hidden rounded-2xl bg-surface",
     <>
       <Portrait portrait={p.portrait} team={p.team} className="h-[62px] w-full" logoSize={38} />
-      <span className="flex items-center justify-between gap-1 px-2.5 pt-1.5" title={note(p)}>
+      <span className="flex items-center justify-between gap-1 px-2.5 pt-1.5">
         <span className="text-[13px] text-soft">{p.spot}</span>
-        <Grade value={p.rating} className="text-[18px]" />
+        <Grade value={p.grade} className="text-[18px]" />
       </span>
       <span className="truncate px-2.5 pb-2 text-[14px] font-medium leading-tight">{initial(p.name)}</span>
     </>,
@@ -146,7 +144,7 @@ function List({
                   <span className="block truncate font-medium">{p.name}</span>
                   <span className="block text-[14px] leading-tight text-soft">{p.spot}</span>
                 </span>
-                <Grade value={p.rating} className="text-[22px]" />
+                <Grade value={p.grade} className="text-[22px]" />
               </>,
             )}
           </li>

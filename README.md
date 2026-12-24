@@ -3,7 +3,7 @@
 [nfl-grades.shanethakkar.com](https://nfl-grades.shanethakkar.com) rates every NFL player and team from public play-by-play data.
 
 - **A grade for every season since 2016** (2018 for defenders and offensive lines). An average starter is 75.
-- **A Rating** that combines up to four seasons into one estimate of how good a player is, with a likely range
+- **An Overall** that combines up to four seasons into one estimate of how good a player is, with a likely range
 - **Team pages** with the starting lineup and how each position group ranks
 - **Updated every Wednesday** during the season
 

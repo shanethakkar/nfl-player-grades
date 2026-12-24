@@ -10,7 +10,7 @@ import { fmtGrade, gradeHex } from "@/lib/grade";
 import { position } from "@/lib/positions";
 import { TEAMS } from "@/lib/teams";
 
-export const alt = "NFL Player Grades: one rating for every NFL player";
+export const alt = "NFL Player Grades: an overall grade for every NFL player";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const dynamic = "force-static";

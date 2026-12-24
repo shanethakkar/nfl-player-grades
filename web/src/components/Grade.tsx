@@ -1,6 +1,6 @@
 import { AVERAGE, fmtGrade, gradeHex, scalePercent } from "@/lib/grade";
 
-/** A grade or rating in its colour. Size comes from the caller. */
+/** A grade in its colour. Size comes from the caller. */
 export function Grade({ value, className = "" }: { value: number | null; className?: string }) {
   if (value == null) return <span className={`grade text-dim ${className}`}>–</span>;
   return (
@@ -10,7 +10,7 @@ export function Grade({ value, className = "" }: { value: number | null; classNa
   );
 }
 
-/** The likely range of a rating on the 40-100 scale, with the average starter marked. */
+/** The likely range of an Overall on the 40-100 scale, with the average starter marked. */
 export function RangeBar({
   rating,
   low,

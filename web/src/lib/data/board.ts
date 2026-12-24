@@ -10,7 +10,7 @@ import { num, type Person, teamOf, toPerson } from "./people";
 export type StatValue = { value: number; grade: number };
 
 export type BoardRow = Person & {
-  /** Null for an offensive line, or a player without enough snaps lately. */
+  /** Overall. Null for an offensive line, or a player without enough snaps lately. */
   rating: number | null;
   low: number | null;
   high: number | null;
@@ -22,6 +22,9 @@ export type BoardRow = Person & {
   box: Record<string, number | null>;
   stats: Record<string, StatValue>;
 };
+
+/** What a leaderboard ranks by: Overall, or the season's own grade. */
+export type RankBy = "rating" | "grade";
 
 type ComponentRow = { name: string; raw: number | null; z: number | null };
 
@@ -37,7 +40,7 @@ export function toStats(position: string, rows: ComponentRow[]): Record<string, 
   return out;
 }
 
-function withRanks(rows: BoardRow[], key: "rating" | "grade"): BoardRow[] {
+function withRanks(rows: BoardRow[], key: RankBy): BoardRow[] {
   const sorted = [...rows].sort(
     (a, b) => Number(b.ranked) - Number(a.ranked) || (b[key] ?? b.grade) - (a[key] ?? a.grade),
   );
@@ -80,9 +83,9 @@ async function lineBoard(season: number): Promise<BoardRow[]> {
   );
 }
 
-/** Everyone graded at a position in a season, ranked by Rating. */
+/** Everyone graded at a position in a season. */
 export const getBoard = memoizeForBuild(
-  async (season: number, position: string): Promise<BoardRow[]> => {
+  async (season: number, position: string, by: RankBy): Promise<BoardRow[]> => {
     if (position === "OL") return lineBoard(season);
     const rows = await sql`
       SELECT p.player_id, p.full_name, p.slug, p.gsis_id,
@@ -112,7 +115,7 @@ export const getBoard = memoizeForBuild(
         box: toBox(position, r.box),
         stats: toStats(position, r.components ?? []),
       })),
-      "rating",
+      by,
     );
   },
 );

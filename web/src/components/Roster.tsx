@@ -9,12 +9,12 @@ import { findPosition } from "@/lib/positions";
 import { Grade } from "./Grade";
 import { Portrait } from "./Portrait";
 
-/** Everyone who suited up, rated players first. */
-export function Roster({ rows, season }: { rows: RosterRow[]; season: number }) {
-  const [all, setAll] = useState(false);
-  const rated = rows.filter((r) => r.rating != null);
-  const shown = all ? rows : rated;
-  const rest = rows.length - rated.length;
+/** Everyone who suited up, by season grade. Players with few snaps are tucked away. */
+export function Roster({ rows }: { rows: RosterRow[] }) {
+  const regulars = rows.filter((r) => r.ranked);
+  const [all, setAll] = useState(regulars.length === 0);
+  const shown = all ? rows : regulars;
+  const rest = rows.length - regulars.length;
   return (
     <div>
       <ul className="grid gap-x-12 md:grid-cols-2">
@@ -36,18 +36,13 @@ export function Roster({ rows, season }: { rows: RosterRow[]; season: number }) 
                 {findPosition(r.position)?.tab ?? r.position}, {r.snaps.toLocaleString("en-US")} snaps
               </span>
             </div>
-            {r.grade != null && (
-              <span className="text-[14px] tabular-nums text-soft">
-                {season}: {Math.round(r.grade)}
-              </span>
-            )}
-            <Grade value={r.rating} className="w-10 text-right text-[24px]" />
+            <Grade value={r.grade} className="w-10 text-right text-[24px]" />
           </li>
         ))}
       </ul>
       {rest > 0 && (
         <button type="button" onClick={() => setAll((v) => !v)} className="control mt-6">
-          {all ? "Hide" : "Show"} {rest} players without a rating
+          {all ? "Hide" : "Show"} {rest} more players
         </button>
       )}
     </div>

@@ -16,17 +16,22 @@ const TOP = 100;
 export async function boardMetadata(key: string | null, season?: number): Promise<Metadata> {
   const what = key ? findPosition(key)?.many : `Top ${TOP} players`;
   if (!what) return {};
-  const year = season ?? (await getSeasons())[0];
+  const [latest] = await getSeasons();
+  const position = key ? findPosition(key)!.key : null;
+  const year = season ?? (position === "OL" ? latest : undefined);
   return {
-    title: `${what}, ${year}`,
-    description: `${what} rated and ranked for the ${year} NFL season.`,
-    alternates: {
-      canonical: boardHref(key ? findPosition(key)!.key : null, season, (await getSeasons())[0]),
-    },
+    title: year ? `${what}, ${year}` : what,
+    description: year
+      ? `${what} ranked by how they played in the ${year} NFL season.`
+      : `${what} ranked by how good they are right now.`,
+    alternates: { canonical: boardHref(position, year) },
   };
 }
 
-/** A leaderboard page: one position, or the top players at every position. */
+/**
+ * A leaderboard page: one position, or the top players at every position.
+ * Without a season it ranks by Overall; with one, by that season's grade.
+ */
 export async function BoardPage({ positionKey, season }: { positionKey: string | null; season?: number }) {
   const info = positionKey === null ? null : findPosition(positionKey);
   if (info === undefined) notFound();
@@ -37,11 +42,14 @@ export async function BoardPage({ positionKey, season }: { positionKey: string |
   if (!seasons.includes(year)) notFound();
 
   const key = info?.key ?? null;
+  // Offensive lines are graded a season at a time, so they have no Overall.
+  const overall = season === undefined && key !== "OL";
+  const by = overall ? "rating" : "grade";
   const available = boards.filter((b) => b.season === year).map((b) => b.position);
   if (key && !available.includes(key)) notFound();
 
   const [rows, week] = await Promise.all([
-    key ? getBoard(year, key) : getTopPlayers(year, TOP),
+    key ? getBoard(year, key, by) : getTopPlayers(year, TOP, by),
     getThroughWeek(year),
   ]);
   const years = key ? boards.filter((b) => b.position === key).map((b) => b.season) : seasons;
@@ -53,17 +61,20 @@ export async function BoardPage({ positionKey, season }: { positionKey: string |
         <div className="flex items-center gap-4">
           <span className="text-soft">{progress(week)}</span>
           <SelectNav
-            label="Season"
-            value={boardHref(key, year, latest)}
-            options={years.map((y) => ({ value: boardHref(key, y, latest), label: String(y) }))}
+            label="Ranked by"
+            value={boardHref(key, overall ? null : year)}
+            options={[
+              ...(key === "OL" ? [] : [{ value: boardHref(key), label: "Overall" }]),
+              ...years.map((y) => ({ value: boardHref(key, y), label: String(y) })),
+            ]}
           />
         </div>
       </div>
 
       <div className="mb-6 mt-7 sm:mb-8 sm:mt-9">
-        <PositionTabs current={key} season={year} latest={latest} available={available} />
+        <PositionTabs current={key} season={season} available={available} />
       </div>
-      <Board key={`${key}-${year}`} rows={rows} position={key} season={year} />
+      <Board key={`${key}-${year}-${by}`} rows={rows} position={key} season={year} by={by} />
     </main>
   );
 }

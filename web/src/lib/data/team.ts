@@ -30,8 +30,8 @@ export type RosterRow = Person & {
   position: string;
   games: number;
   snaps: number;
-  rating: number | null;
   grade: number | null;
+  /** Has played enough this season to be ranked. */
   ranked: boolean;
 };
 
@@ -108,7 +108,7 @@ export const getRoster = memoizeForBuild(
       SELECT p.player_id, p.full_name, p.slug, p.gsis_id, t.abbr AS team,
              COALESCE(sg.position, ps.position_played) AS position, ps.games,
              ps.snaps_offense + ps.snaps_defense AS snaps, ps.snaps_special,
-             sg.composite_grade, COALESCE(sg.qualified, false) AS ranked, r.rating,
+             sg.composite_grade, COALESCE(sg.qualified, false) AS ranked,
              EXISTS (SELECT 1 FROM season_grades x WHERE x.player_id = p.player_id) AS has_page
       FROM player_seasons ps
       JOIN players p USING (player_id)
@@ -118,17 +118,14 @@ export const getRoster = memoizeForBuild(
         WHERE g.player_id = ps.player_id AND g.season = ps.season
         ORDER BY g.qualified DESC, g.confidence DESC LIMIT 1
       ) sg ON true
-      LEFT JOIN player_ratings r
-        ON r.player_id = sg.player_id AND r.season = sg.season AND r.position = sg.position
       WHERE ps.team_id = ${teamId} AND ps.season = ${season}
-      ORDER BY r.rating DESC NULLS LAST, snaps DESC NULLS LAST
+      ORDER BY ranked DESC, CASE WHEN sg.qualified THEN sg.composite_grade END DESC, snaps DESC NULLS LAST
     `;
     return rows.map((r) => ({
       ...toPerson(r as never, r.has_page),
       position: r.position,
       games: Number(r.games ?? 0),
       snaps: ["K", "P", "LS"].includes(r.position) ? Number(r.snaps_special ?? 0) : Number(r.snaps ?? 0),
-      rating: num(r.rating),
       grade: num(r.composite_grade),
       ranked: r.ranked,
     }));

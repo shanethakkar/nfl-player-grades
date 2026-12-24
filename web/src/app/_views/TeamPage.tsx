@@ -21,7 +21,7 @@ export async function teamMetadata(abbr: string, season?: number): Promise<Metad
   if (!team) return {};
   return {
     title: season ? `${team.name}, ${season}` : team.name,
-    description: `${team.name} grades, starting lineup and full roster with player ratings.`,
+    description: `${team.name} grades, starting lineup and full roster with player grades.`,
   };
 }
 
@@ -109,7 +109,7 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
             {ranked.map((u) => (
               <li key={u.position} className="border-b border-line">
                 <Link
-                  href={boardHref(u.position, year, latest)}
+                  href={boardHref(u.position, year)}
                   className="row-link -mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5"
                 >
                   <span className="grow">{u.position === "OL" ? "Offensive line" : position(u.position).many}</span>
@@ -131,7 +131,7 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
 
       <section className="mt-16 sm:mt-24">
         <h2 className="h2 mb-7">Roster</h2>
-        <Roster rows={roster} season={year} />
+        <Roster rows={roster} />
       </section>
     </main>
   );

@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import type { BoardRow } from "@/lib/data/board";
+import type { BoardRow, RankBy } from "@/lib/data/board";
 import { COMPONENTS, position as positionInfo } from "@/lib/positions";
 import { gradeHex } from "@/lib/grade";
 import { shares } from "@/lib/scale";
@@ -57,22 +57,25 @@ export function Board({
   rows,
   position,
   season,
+  by,
 }: {
   rows: Row[];
   position: string | null;
   season: number;
+  by: RankBy;
 }) {
   const isLine = position === "OL";
+  const overall = by === "rating";
   const [advanced, setAdvanced] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const [sort, setSort] = useState({ key: isLine ? "grade" : "rating", asc: false });
+  const [sort, setSort] = useState({ key: by as string, asc: false });
 
-  const lead: Column[] = [
-    ...(isLine
-      ? []
-      : [{ key: "rating", label: "Rating", get: (r: Row) => r.rating, show: (r: Row) => <Grade value={r.rating} /> }]),
-    { key: "grade", label: `${season} grade`, get: (r) => r.grade, show: (r) => <Grade value={r.grade} /> },
-  ];
+  const lead: Column = {
+    key: by,
+    label: overall ? "Overall" : `${season} grade`,
+    get: (r) => r[by],
+    show: (r) => <Grade value={r[by]} />,
+  };
   const stats = useMemo(
     () => (position ? statColumns(position, advanced) : []),
     [position, advanced],
@@ -80,7 +83,7 @@ export function Board({
   const limited = rows.filter((r) => !r.ranked).length;
 
   const shown = useMemo(() => {
-    const column = [...lead, ...stats].find((c) => c.key === sort.key) ?? lead[0];
+    const column = [lead, ...stats].find((c) => c.key === sort.key) ?? lead;
     return rows
       .filter((r) => showAll || r.ranked)
       .sort((a, b) => {
@@ -94,7 +97,7 @@ export function Board({
 
   const sortBy = (c: Column) =>
     setSort((s) => (s.key === c.key ? { key: c.key, asc: !s.asc } : { key: c.key, asc: !!c.lowFirst }));
-  const byRank = sort.key === (isLine ? "grade" : "rating") && !sort.asc;
+  const byRank = sort.key === by && !sort.asc;
 
   const header = (c: Column, className: string) => {
     const on = sort.key === c.key;
@@ -131,11 +134,11 @@ export function Board({
                 aria-pressed={advanced === a}
                 onClick={() => {
                   setAdvanced(a);
-                  if (stats.some((c) => c.key === sort.key)) setSort({ key: lead[0].key, asc: false });
+                  if (stats.some((c) => c.key === sort.key)) setSort({ key: by, asc: false });
                 }}
                 className="control"
               >
-                {a ? "Advanced stats" : "Basic stats"}
+                {a ? "Advanced stats" : `${season} stats`}
               </button>
             ))}
           </div>
@@ -145,12 +148,12 @@ export function Board({
               aria-label="Sort by"
               value={sort.key}
               onChange={(e) => {
-                const c = [...lead, ...stats].find((x) => x.key === e.target.value)!;
+                const c = [lead, ...stats].find((x) => x.key === e.target.value)!;
                 setSort({ key: c.key, asc: !!c.lowFirst });
               }}
               className="control appearance-none pr-11"
             >
-              {[...lead, ...stats].map((c) => (
+              {[lead, ...stats].map((c) => (
                 <option key={c.key} value={c.key}>
                   Sort by {c.label}
                 </option>
@@ -174,13 +177,12 @@ export function Board({
             <th scope="col" className="font-medium">
               {isLine ? "Team" : "Player"}
             </th>
-            {header(lead[0], "w-24")}
-            {!isLine && (
-              <th scope="col" className="w-[19%] pr-8 font-medium max-lg:hidden">
+            {header(lead, overall ? "min-w-28" : "min-w-32")}
+            {overall && (
+              <th scope="col" className={`font-medium max-lg:hidden ${position ? "w-[19%] pr-8" : "min-w-[340px]"}`}>
                 Likely range
               </th>
             )}
-            {lead.slice(1).map((c) => header(c, "w-32"))}
             {stats.map((c) => header(c, "pl-2 text-right [&>button]:flex-row-reverse"))}
           </tr>
         </thead>
@@ -190,7 +192,7 @@ export function Board({
               <td className="w-9 py-3 pl-1 text-[15px] max-md:pt-[26px] max-md:align-top tabular-nums text-dim sm:w-12">
                 {r.ranked || !byRank ? i + 1 : ""}
               </td>
-              <td className="max-w-0 py-3 pr-3 max-md:w-full md:w-[30%]">
+              <td className={`max-w-0 py-3 pr-3 max-md:w-full ${position ? "md:w-[30%]" : "md:w-full"}`}>
                 <div className="flex items-center gap-3">
                   <Portrait portrait={r.portrait} team={r.team} className="h-12 w-12 rounded-xl" logoSize={28} />
                   <div className="min-w-0">
@@ -228,23 +230,13 @@ export function Board({
                 )}
               </td>
               <td className="py-3 align-top text-[26px] max-md:pt-4 max-md:text-right md:align-middle">
-                {lead[0].show(r)}
-                {!isLine && (
-                  <span className="mt-1 block whitespace-nowrap text-[13px] leading-tight text-soft md:hidden">
-                    {season}: {Math.round(r.grade)}
-                  </span>
-                )}
+                {lead.show(r)}
               </td>
-              {!isLine && (
-                <td className="pr-8 max-lg:hidden">
+              {overall && (
+                <td className={`max-lg:hidden ${position ? "pr-8" : ""}`}>
                   {r.rating != null && <RangeBar rating={r.rating} low={r.low!} high={r.high!} />}
                 </td>
               )}
-              {lead.slice(1).map((c) => (
-                <td key={c.key} className="text-[19px] max-md:hidden">
-                  {c.show(r)}
-                </td>
-              ))}
               {stats.map((c) => (
                 <td key={c.key} className="pl-2 text-right text-[16px] tabular-nums max-md:hidden">
                   {c.show(r)}
