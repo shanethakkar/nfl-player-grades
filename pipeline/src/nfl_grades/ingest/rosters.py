@@ -311,6 +311,7 @@ def _transform_players(
                 "pfr_id": _to_str_or_none(r.get("pfr_id")),
                 "full_name": _to_str_or_none(r.get("display_name")) or "Unknown",
                 "position": pos,
+                "pff_position": _to_str_or_none(r.get("pff_position")),
                 "birth_date": _to_date_or_none(r.get("birth_date")),
                 "height_inches": _to_int_or_none(r.get("height")),
                 "weight_lbs": _to_int_or_none(r.get("weight")),
@@ -337,6 +338,7 @@ def _transform_players(
                 "pfr_id": _to_str_or_none(r.get("pfr_id")),  # rosters has pfr_id too
                 "full_name": _to_str_or_none(r.get("full_name")) or "Unknown",
                 "position": pos,
+                "pff_position": _to_str_or_none(r.get("pff_position")),
                 "birth_date": _to_date_or_none(r.get("birth_date")),
                 "height_inches": _to_int_or_none(r.get("height")),
                 "weight_lbs": _to_int_or_none(r.get("weight")),
@@ -440,6 +442,27 @@ def _career_positions(
     }
 
 
+def backfill_pff_positions(*, refresh: bool = False) -> int:
+    """Set ``players.pff_position`` for everyone from the player master.
+
+    The weekly rosters ingest keeps this current. This fills it for past
+    seasons' players without re-ingesting their rosters.
+    """
+    master = cache_or_fetch("players", refresh=refresh)
+    rows = master.dropna(subset=["gsis_id", "pff_position"])[["gsis_id", "pff_position"]]
+    with pipeline_run("ingest:pff_positions") as handle, transaction() as conn:
+        result = conn.execute(
+            text("""
+                UPDATE players p SET pff_position = v.pff
+                FROM UNNEST(CAST(:gsis AS TEXT[]), CAST(:pff AS TEXT[])) AS v(gsis, pff)
+                WHERE p.gsis_id = v.gsis
+            """),
+            {"gsis": rows["gsis_id"].tolist(), "pff": rows["pff_position"].tolist()},
+        )
+        handle.rows_written = result.rowcount
+        return result.rowcount
+
+
 def _upsert_players(conn: Connection, rows: list[dict[str, object]]) -> int:
     """UPSERT into players keyed on gsis_id. Generates a unique slug for
     every NEW player; existing players keep their slug (URLs are stable)."""
@@ -449,17 +472,18 @@ def _upsert_players(conn: Connection, rows: list[dict[str, object]]) -> int:
     sql = text(
         """
         INSERT INTO players (
-            gsis_id, pfr_id, full_name, position, birth_date, height_inches, weight_lbs,
+            gsis_id, pfr_id, full_name, position, pff_position, birth_date, height_inches, weight_lbs,
             draft_year, draft_round, draft_pick, current_team_id, slug, last_updated
         )
         VALUES (
-            :gsis_id, :pfr_id, :full_name, :position, :birth_date, :height_inches, :weight_lbs,
+            :gsis_id, :pfr_id, :full_name, :position, :pff_position, :birth_date, :height_inches, :weight_lbs,
             :draft_year, :draft_round, :draft_pick, :current_team_id, :slug, NOW()
         )
         ON CONFLICT (gsis_id) DO UPDATE SET
             pfr_id          = COALESCE(EXCLUDED.pfr_id, players.pfr_id),
             full_name       = EXCLUDED.full_name,
             position        = EXCLUDED.position,
+            pff_position    = COALESCE(EXCLUDED.pff_position, players.pff_position),
             birth_date      = EXCLUDED.birth_date,
             height_inches   = EXCLUDED.height_inches,
             weight_lbs      = EXCLUDED.weight_lbs,

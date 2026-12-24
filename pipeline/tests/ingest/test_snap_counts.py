@@ -152,8 +152,8 @@ class TestUpdatePlayerSeasons:
         # Insert a fake player + player_seasons row.
         player_id = conn.execute(
             text("""
-                INSERT INTO players (gsis_id, full_name, position, current_team_id)
-                VALUES ('TEST-SNAPS-1', 'Snap Tester', 'QB', :t)
+                INSERT INTO players (gsis_id, slug, full_name, position, current_team_id)
+                VALUES ('TEST-SNAPS-1', 'test-snaps-1', 'Snap Tester', 'QB', :t)
                 RETURNING player_id
             """),
             {"t": kc_team_id},
@@ -198,8 +198,8 @@ class TestUpdatePlayerSeasons:
         # Insert a player but NO player_seasons row for 1999.
         player_id = conn.execute(
             text("""
-                INSERT INTO players (gsis_id, full_name, position, current_team_id)
-                VALUES ('TEST-SNAPS-2', 'Orphan', 'WR', :t)
+                INSERT INTO players (gsis_id, slug, full_name, position, current_team_id)
+                VALUES ('TEST-SNAPS-2', 'test-snaps-2', 'Orphan', 'WR', :t)
                 RETURNING player_id
             """),
             {"t": kc_team_id},

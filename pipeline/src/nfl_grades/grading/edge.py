@@ -32,10 +32,10 @@ from sqlalchemy.engine import Connection
 from nfl_grades.db import pipeline_run, transaction
 from nfl_grades.grading import empirical_bayes, preview, progress, scoring, zscore
 from nfl_grades.grading.era_tier import _era_tier_for_season
+from nfl_grades.grading.filters import lb_is_edge_sql
 from nfl_grades.grading.progress import COMPLETE, SeasonProgress
 from nfl_grades.grading.weights import (
     EDGE_V1_CONFIDENCE_FULL_SNAPS,
-    EDGE_V1_MIN_OLB_PRESSURES,
     EDGE_V1_MIN_SNAPS_TO_GRADE,
     EDGE_V1_QUALIFIED_MIN_SNAPS,
     EDGE_V1_RAW_VALUE_COLS,
@@ -107,7 +107,9 @@ def run(season: int, *, conn: Connection | None = None) -> RunResult:
 # 1. Extract
 # ---------------------------------------------------------------------------
 
-_FEATURES_SQL = text("""
+_LB_TARGET_RATE = "COALESCE(lb.targets, 0)::float / GREATEST(COALESCE(ps.snaps_defense, 1), 1)"
+
+_FEATURES_SQL = text(f"""
     -- Primary branch: EDGE-tagged players in pfr_def_pass_rush.
     SELECT
         pr.player_id,
@@ -133,13 +135,10 @@ _FEATURES_SQL = text("""
 
     UNION ALL
 
-    -- OLB-gap closure branch: LB-tagged pass-rush OLBs.
-    -- nflverse classifies many 3-4 edge rushers (T.J. Watt, Micah Parsons,
-    -- Brian Burns, Nik Bonitto, etc.) as LB. Our LB grader filters them out
-    -- via target_rate >= 3.5% (they don't drop into coverage), so without
-    -- this branch they'd be ungraded entirely.
-    -- Criteria: position_played='LB', has PFR pass-rush data, real pass-rush
-    -- production (>=25 pressures), low coverage usage (target_rate < 3.5%).
+    -- Stand-up edge rushers listed at LB (3-4 outside linebackers: T.J.
+    -- Watt, Khalil Mack, Brian Burns). Decided by role, never by how many
+    -- pressures they got: a production cutoff left the less productive half
+    -- ungraded and biased everyone else's grade (ADR-0032).
     SELECT
         lb.player_id,
         p.full_name,
@@ -161,8 +160,7 @@ _FEATURES_SQL = text("""
     WHERE lb.season = :season
       AND ps.position_played = 'LB'
       AND COALESCE(ps.snaps_defense, 0) >= :min_snaps
-      AND COALESCE(lb.pressures, 0) >= :min_olb_pressures
-      AND COALESCE(lb.targets, 0)::float / GREATEST(COALESCE(ps.snaps_defense, 1), 1) < 0.035
+      AND {lb_is_edge_sql(_LB_TARGET_RATE, 'p.pff_position')}
 """)
 
 
@@ -175,7 +173,6 @@ def extract_features(
             {
                 "season": season,
                 "min_snaps": progress.scale(EDGE_V1_MIN_SNAPS_TO_GRADE),
-                "min_olb_pressures": progress.scale(EDGE_V1_MIN_OLB_PRESSURES),
             },
         )
         .mappings()

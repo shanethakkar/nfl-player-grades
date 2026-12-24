@@ -45,6 +45,7 @@ _COVERAGE_SUM_COLS = {
     "def_yards_allowed":        "yards",
     "def_receiving_td_allowed": "tds_allowed",
     "def_ints":                 "ints",
+    "def_pressures":            "pressures",
 }
 
 # Tackle columns attempted from pfr_advstats_def. Each tuple lists column
@@ -301,6 +302,7 @@ def _build_rows(
                 "tds_allowed": _int_or_none(row.get("tds_allowed")),
                 "ints": _int_or_none(row.get("ints")),
                 "missed_tackles": _int_or_none(row.get("missed_tackles")),
+                "pressures": _int_or_none(row.get("pressures")),
                 # From nflverse player_stats.
                 "pass_breakups": _int_or_none(nv.get("pass_breakups")),
                 "comb_tackles": _int_or_none(nv.get("comb_tackles")),
@@ -325,10 +327,10 @@ def _build_rows(
 _INSERT_SQL = text("""
     INSERT INTO pfr_def_coverage_s
         (player_id, season, games, targets, completions, yards, tds_allowed, ints,
-         pass_breakups, comb_tackles, tfl, sacks, missed_tackles)
+         pass_breakups, comb_tackles, tfl, sacks, missed_tackles, pressures)
     VALUES
         (:player_id, :season, :games, :targets, :completions, :yards, :tds_allowed, :ints,
-         :pass_breakups, :comb_tackles, :tfl, :sacks, :missed_tackles)
+         :pass_breakups, :comb_tackles, :tfl, :sacks, :missed_tackles, :pressures)
 """)
 
 

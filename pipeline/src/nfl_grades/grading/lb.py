@@ -26,14 +26,13 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from nfl_grades.db import pipeline_run, transaction
-from nfl_grades.grading import empirical_bayes, preview, progress, scoring, zscore
+from nfl_grades.grading import coverage, empirical_bayes, preview, progress, scoring, zscore
 from nfl_grades.grading.era_tier import _era_tier_for_season
+from nfl_grades.grading.filters import lb_is_edge_sql
 from nfl_grades.grading.progress import COMPLETE, SeasonProgress
 from nfl_grades.grading.weights import (
     LB_V1_CONFIDENCE_FULL_SNAPS,
     LB_V1_MIN_SNAPS_TO_GRADE,
-    LB_V1_MIN_TARGET_RATE_FOR_OFFBALL,
-    LB_V1_MIN_TARGETS_FOR_OFFBALL,
     LB_V1_QUALIFIED_MIN_SNAPS,
     LB_V1_RAW_VALUE_COLS,
     LB_V1_SAMPLE_SIZE_COLS,
@@ -104,7 +103,10 @@ def run(season: int, *, conn: Connection | None = None) -> RunResult:
 # 1. Extract
 # ---------------------------------------------------------------------------
 
-_FEATURES_SQL = text("""
+_TARGET_RATE = "COALESCE(lb.targets, 0)::float / GREATEST(COALESCE(ps.snaps_defense, 1), 1)"
+
+# Off-ball linebackers only: LB-listed edge rushers are graded at EDGE.
+_FEATURES_SQL = text(f"""
     SELECT
         lb.player_id,
         p.full_name,
@@ -132,8 +134,7 @@ _FEATURES_SQL = text("""
     WHERE lb.season = :season
       AND ps.position_played = 'LB'
       AND COALESCE(ps.snaps_defense, 0) >= :min_snaps
-      AND COALESCE(lb.targets, 0) >= :min_targets
-      AND COALESCE(lb.targets, 0)::float / GREATEST(COALESCE(ps.snaps_defense, 1), 1) >= :min_target_rate
+      AND NOT {lb_is_edge_sql(_TARGET_RATE, 'p.pff_position')}
 """)
 
 
@@ -146,8 +147,6 @@ def extract_features(
             {
                 "season": season,
                 "min_snaps": progress.scale(LB_V1_MIN_SNAPS_TO_GRADE),
-                "min_targets": progress.scale(LB_V1_MIN_TARGETS_FOR_OFFBALL),
-                "min_target_rate": LB_V1_MIN_TARGET_RATE_FOR_OFFBALL,
             },
         )
         .mappings()
@@ -167,28 +166,15 @@ def extract_features(
         df[col] = df[col].astype("Float64").astype(float)
 
     snaps = df["snaps_defense"].astype(float).clip(lower=1)
-    targets = df["targets"].astype(float).clip(lower=1)
 
     df["tackle_rate"] = df["comb_tackles"] / snaps
     df["tfl_rate"] = df["tfl"].fillna(0.0) / snaps
     df["pressure_rate"] = df["pressures"] / snaps
-    df["pbu_rate"] = df["pbu"].astype(float) / targets
 
-    # NFL passer rating allowed when targeted. Standard formula:
-    #   a = clamp((comp%  - 0.30) * 5,           0, 2.375)
-    #   b = clamp((yds/att - 3.0)  * 0.25,       0, 2.375)
-    #   c = clamp((td_pct)          * 20,        0, 2.375)
-    #   d = clamp(2.375 - (int_pct * 25),        0, 2.375)
-    #   rating = (a + b + c + d) / 6 * 100
-    comp_pct = df["completions_allowed"].astype(float) / targets
-    ypa = df["yards_allowed"] / targets
-    td_pct = df["tds_allowed"].astype(float) / targets
-    int_pct = df["ints"].astype(float) / targets
-    a = ((comp_pct - 0.30) * 5).clip(lower=0.0, upper=2.375)
-    b = ((ypa - 3.0) * 0.25).clip(lower=0.0, upper=2.375)
-    c = (td_pct * 20).clip(lower=0.0, upper=2.375)
-    d = (2.375 - int_pct * 25).clip(lower=0.0, upper=2.375)
-    df["passer_rating_allowed"] = ((a + b + c + d) / 6.0 * 100.0).astype(float)
+    df["adj_yards_per_snap"] = coverage.adjusted_yards_per_snap(
+        yards=df["yards_allowed"], tds=df["tds_allowed"], ints=df["ints"], snaps=snaps
+    )
+    df["passes_defended_per_snap"] = df["pbu"] / snaps
 
     tackle_att = (df["comb_tackles"] + df["missed_tackles"].fillna(0)).clip(lower=1)
     df["missed_tackle_rate"] = df["missed_tackles"].fillna(0.0) / tackle_att

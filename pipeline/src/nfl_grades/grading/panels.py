@@ -235,7 +235,7 @@ POSITIONS: dict[str, PositionSource] = {
         shrinkage_k=QB_V1_SHRINKAGE_K,
         qualified=qb.qualified,
         team_sql=_team_sql("QB", [(QB_DROPBACK_PLAYER_SQL, QB_DROPBACK_FILTER_SQL)]),
-        primary="qb_epa_per_dropback",
+        primary="qb_epa_per_play",
     ),
     # Primary: rushing EPA/attempt, the RB outcome every back has in every
     # season (NGS RYOE covers ~50 RBs a season and none before 2018).

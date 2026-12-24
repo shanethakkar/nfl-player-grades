@@ -58,17 +58,22 @@ def _synth_features(n_qbs: int = 16, seed: int = 0) -> pd.DataFrame:
     epa = 0.05 + 0.10 * skill + rng.normal(scale=0.02, size=n_qbs)
     cpoe = 0.0 + 2.5 * skill + rng.normal(scale=0.5, size=n_qbs)
     success = 0.46 + 0.03 * skill + rng.normal(scale=0.005, size=n_qbs)
-    return pd.DataFrame(
+    df = pd.DataFrame(
         {
             "player_id": range(1, n_qbs + 1),
             "gsis_id": [f"00-{i:07d}" for i in range(n_qbs)],
             "full_name": [f"QB {i}" for i in range(n_qbs)],
             "n_dropbacks": n_dropbacks,
             "n_pass_attempts": (n_dropbacks * 0.93).astype(int),
-            "epa_per_dropback": epa,
+            "epa_per_play": epa,
             "cpoe": cpoe,
             "success_rate": success,
         }
+    )
+    df["n_plays"] = df["n_dropbacks"]
+    # League-average schedule: the opponent adjustment changes nothing.
+    return df.assign(
+        **{f"{col}_adj": df[col] for col in ("epa_per_play", "cpoe", "success_rate")}
     )
 
 
@@ -82,9 +87,9 @@ class TestComputeGrades:
             "composite_z",
             "grade",
             "percentile",
-            "raw_qb_epa_per_dropback",
-            "adjusted_qb_epa_per_dropback",
-            "z_qb_epa_per_dropback",
+            "raw_qb_epa_per_play",
+            "adjusted_qb_epa_per_play",
+            "z_qb_epa_per_play",
             "raw_qb_cpoe",
             "adjusted_qb_cpoe",
             "z_qb_cpoe",
@@ -220,7 +225,7 @@ class TestExtractFeatures:
             "full_name",
             "n_dropbacks",
             "n_pass_attempts",
-            "epa_per_dropback",
+            "epa_per_play",
             "cpoe",
             "success_rate",
         }.issubset(df.columns)
@@ -233,7 +238,7 @@ class TestExtractFeatures:
         # Mahomes 2024: ~650 dropbacks including scrambles, slightly
         # positive EPA, +CPOE. Garbage-time filter will knock some off.
         assert 400 <= row["n_dropbacks"] <= 700
-        assert -0.10 < row["epa_per_dropback"] < 0.25
+        assert -0.10 < row["epa_per_play"] < 0.25
         assert 0.40 < row["success_rate"] < 0.60
 
     def test_odd_and_even_weeks_partition_the_season(self, conn, has_2024_plays) -> None:
@@ -241,21 +246,21 @@ class TestExtractFeatures:
         odd = extract_features(conn, 2024, week_parity=1).set_index("player_id")
         even = extract_features(conn, 2024, week_parity=0).set_index("player_id")
 
-        halves = odd[["n_dropbacks", "n_pass_attempts"]].add(
-            even[["n_dropbacks", "n_pass_attempts"]], fill_value=0
+        halves = odd[["n_dropbacks", "n_pass_attempts", "n_plays"]].add(
+            even[["n_dropbacks", "n_pass_attempts", "n_plays"]], fill_value=0
         )
         pd.testing.assert_frame_equal(
             halves.astype(int).sort_index(),
-            full[["n_dropbacks", "n_pass_attempts"]].sort_index(),
+            full[["n_dropbacks", "n_pass_attempts", "n_plays"]].sort_index(),
         )
-        # A half-season EPA/dropback is the mean over that half's plays.
+        # A half-season EPA/play is the mean over that half's plays.
         mahomes = full.index[full["gsis_id"] == "00-0033873"][0]
-        n_odd, n_even = odd.loc[mahomes, "n_dropbacks"], even.loc[mahomes, "n_dropbacks"]
+        n_odd, n_even = odd.loc[mahomes, "n_plays"], even.loc[mahomes, "n_plays"]
         pooled = (
-            odd.loc[mahomes, "epa_per_dropback"] * n_odd
-            + even.loc[mahomes, "epa_per_dropback"] * n_even
+            odd.loc[mahomes, "epa_per_play"] * n_odd
+            + even.loc[mahomes, "epa_per_play"] * n_even
         ) / (n_odd + n_even)
-        assert pooled == pytest.approx(full.loc[mahomes, "epa_per_dropback"])
+        assert pooled == pytest.approx(full.loc[mahomes, "epa_per_play"])
 
     def test_dropbacks_include_scrambles(self, conn, has_2024_plays) -> None:
         # nflverse leaves passer_player_id null on scrambles and credits the

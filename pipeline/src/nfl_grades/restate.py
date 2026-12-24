@@ -1,0 +1,33 @@
+"""Regrade every past season after a Formula change.
+
+    nflgrades restate --first 2016 --last 2025
+
+Refills the few inputs the grading-v2 Formulas added, then regrades each
+season in order: a Rating uses the three seasons before it, and Provisional
+grades use the spread of completed ones. Each season is one transaction, so
+a failed run can simply be started again.
+"""
+
+from __future__ import annotations
+
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+def run(first: int, last: int, *, refresh: bool = False) -> list[int]:
+    from nfl_grades.ingest import pfr, pfr_safety, rosters
+    from nfl_grades.weekly import grade_season
+
+    rosters.backfill_pff_positions(refresh=refresh)
+    seasons = list(range(first, last + 1))
+    for season in seasons:
+        logger.info("restate %d", season)
+        if season >= pfr.PFR_DEF_COVERAGE_MIN_SEASON:
+            pfr.run(season, refresh=refresh)
+            pfr_safety.run(season, refresh=refresh)
+        grade_season(season)
+    return seasons
+
+
+__all__ = ["run"]

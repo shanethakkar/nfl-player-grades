@@ -17,7 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from nfl_grades.db import pipeline_run, transaction
-from nfl_grades.grading import empirical_bayes, preview, progress, scoring, zscore
+from nfl_grades.grading import empirical_bayes, opponent_rates, preview, progress, scoring, zscore
 from nfl_grades.grading.era_tier import _era_tier_for_season
 from nfl_grades.grading.filters import RB_REC_FILTER_SQL, WEEK_PARITY_SQL
 from nfl_grades.grading.progress import COMPLETE, SeasonProgress
@@ -260,6 +260,14 @@ def compute_te_data_tier_and_reason(season: int, role: str) -> tuple[int, str | 
     return base_tier, base_reason
 
 
+_TARGET_PLAYS_SQL = f"""
+    SELECT receiver_player_id AS gsis_id, posteam, defteam, week,
+           epa::float AS epa, success::int AS success
+    FROM plays
+    WHERE season = :season AND ({RB_REC_FILTER_SQL})
+"""
+
+
 def extract_features(
     conn: Connection,
     season: int,
@@ -320,7 +328,14 @@ def extract_features(
         assign_te_role(int(r["n_targets"]), int(r["snaps_offense"]), min_blocking_snaps)
         for _, r in df.iterrows()
     ]
-    return df
+    return opponent_rates.add_adjusted(
+        conn,
+        df,
+        season,
+        source=_TARGET_PLAYS_SQL,
+        values={"rec_epa_per_target": "epa", "success_rate_per_target": "success"},
+        week_parity=week_parity,
+    )
 
 
 # Map (component_name -> (raw_value_col, sample_size_col)).
@@ -364,7 +379,7 @@ def compute_grades(
         k = TE_V1_SHRINKAGE_K[component]
         shrunk = empirical_bayes.shrink_series(raw, n, k=k)
         z = zscore.zscore(shrunk, qualified_mask=df["qualified"])
-        df[f"raw_{component}"] = raw
+        df[f"raw_{component}"] = df[opponent_rates.display_column(raw_col)]
         df[f"adjusted_{component}"] = shrunk
         df[f"z_{component}"] = z
         z_frame[component] = z

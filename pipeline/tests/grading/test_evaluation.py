@@ -233,13 +233,16 @@ class TestScorePanel:
             {
                 "player_id": range(n),
                 "n_dropbacks": rng.integers(20, 650, n),
-                "epa_per_dropback": rng.normal(0.05, 0.15, n),
+                "epa_per_play": rng.normal(0.05, 0.15, n),
                 "cpoe": rng.normal(0, 4, n),
                 "success_rate": rng.normal(0.45, 0.05, n),
             }
         )
         features["n_pass_attempts"] = (features["n_dropbacks"] * 0.9).astype(int)
+        features["n_plays"] = features["n_dropbacks"]
         features.loc[0, ["cpoe"]] = np.nan  # a QB with no CPOE: weights renormalize
+        for col in ("epa_per_play", "cpoe", "success_rate"):
+            features[f"{col}_adj"] = features[col]
         graded = qb_compute_grades(features)
 
         panel = ev.melt_features(features, QB_SPECS, season=2024, split="full")

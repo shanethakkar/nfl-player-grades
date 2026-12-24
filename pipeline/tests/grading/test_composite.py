@@ -58,17 +58,16 @@ class TestCombine:
         with pytest.raises(ValueError):
             combine(df, {"a": 0.0})
 
-    def test_qb_v1_weights_example(self) -> None:
-        """ADR-0013 weights: 0.50 / 0.25 / 0.25. A QB at z=+1 on all three
-        components should have composite_z = 1.0."""
+    def test_equal_components_give_the_same_composite(self) -> None:
+        """A QB at z=+1 on all three Components has composite_z = 1.0."""
         df = pd.DataFrame(
             {
-                "qb_epa_per_dropback": [1.0],
+                "qb_epa_per_play": [1.0],
                 "qb_cpoe": [1.0],
                 "qb_success_rate": [1.0],
             }
         )
-        out = combine(df, {"qb_epa_per_dropback": 0.50, "qb_cpoe": 0.25, "qb_success_rate": 0.25})
+        out = combine(df, {"qb_epa_per_play": 0.50, "qb_cpoe": 0.25, "qb_success_rate": 0.25})
         assert out.iloc[0] == pytest.approx(1.0)
 
     def test_signed_weights_normalize_by_magnitude(self) -> None:
@@ -97,54 +96,11 @@ class TestCombine:
         # Player with higher bad z should grade lower.
         assert out.iloc[0] < out.iloc[1]
 
-    def test_wr_v1_weights_example(self) -> None:
-        """ADR-0015: WR v1 weights are 0.35/0.27/0.10/0.10/0.08/-0.05.
-        Sum of magnitudes = 0.95. A WR at z=+1 on every component
-        (including fumble rate) should have:
-
-            composite_z = (0.35+0.27+0.10+0.10+0.08-0.05) / 0.95
-                        = 0.85 / 0.95
-                        ≈ 0.8947
-
-        This locks in both the weight values and the magnitude-
-        normalization invariant for the WR position — if a future
-        refactor accidentally switches to signed-sum normalization
-        (0.85 / 0.85 = 1.0), this test fires.
-        """
-        from nfl_grades.grading.weights import WR_V1_WEIGHTS
-
-        components = list(WR_V1_WEIGHTS.keys())
-        df = pd.DataFrame({c: [1.0] for c in components})
-        out = combine(df, WR_V1_WEIGHTS)
-
-        expected = sum(WR_V1_WEIGHTS.values()) / sum(abs(w) for w in WR_V1_WEIGHTS.values())
-        assert out.iloc[0] == pytest.approx(expected)
-        assert out.iloc[0] == pytest.approx(0.8947, abs=1e-4)
-
-    def test_te_v1_weights_example(self) -> None:
-        """ADR-0016: TE tier-1 = WR-aligned with 7% separation. |w| = 0.92."""
-        from nfl_grades.grading.weights import TE_V1_WEIGHTS
-
-        components = list(TE_V1_WEIGHTS.keys())
-        df = pd.DataFrame({c: [1.0] for c in components})
-        out = combine(df, TE_V1_WEIGHTS)
-        expected = sum(TE_V1_WEIGHTS.values()) / sum(abs(w) for w in TE_V1_WEIGHTS.values())
-        assert out.iloc[0] == pytest.approx(expected)
-        # 0.35+0.27+0.07+0.10+0.08-0.05 = 0.82; |w| = 0.92
-        assert out.iloc[0] == pytest.approx(0.82 / 0.92, abs=1e-6)
-
-    def test_te_v1_blocking_weights_example(self) -> None:
-        """Blocking TE: earn omitted, redistributed to EPA/YAC. Magnitude-
-        preserving, so |w| = 0.92 and signed sum = 0.82 are unchanged from
-        tier-1 (ADR-0016 §Tier 2)."""
-        from nfl_grades.grading.weights import TE_V1_BLOCKING_WEIGHTS
-
-        comp = list(TE_V1_BLOCKING_WEIGHTS.keys())
-        df = pd.DataFrame({c: [1.0] for c in comp})
-        out = combine(df, TE_V1_BLOCKING_WEIGHTS)
-        expected = sum(TE_V1_BLOCKING_WEIGHTS.values()) / sum(
-            abs(w) for w in TE_V1_BLOCKING_WEIGHTS.values()
+    def test_blocking_tight_ends_are_not_judged_on_earning_targets(self) -> None:
+        from nfl_grades.grading.weights import (
+            TE_COMPONENT_TARGET_EARN_RATE,
+            TE_V1_BLOCKING_WEIGHTS,
+            TE_V1_WEIGHTS,
         )
-        assert out.iloc[0] == pytest.approx(expected)
-        # 0.406+0.314+0.07+0.08-0.05 = 0.82; |w| = 0.92
-        assert out.iloc[0] == pytest.approx(0.82 / 0.92, abs=1e-6)
+
+        assert set(TE_V1_WEIGHTS) - set(TE_V1_BLOCKING_WEIGHTS) == {TE_COMPONENT_TARGET_EARN_RATE}

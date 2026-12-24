@@ -12,7 +12,7 @@ tests/
 │   └── test_composite.py
 ├── ingest/
 │   └── test_pbp.py
-├── components/
+├── adjust/
 └── career/
 ```
 
@@ -33,22 +33,7 @@ To use local Docker instead, set `DATABASE_URL` in the shell first (see
 The pure grading tests (`tests/grading/test_{scoring,composite,sigmoid,zscore,empirical_bayes}.py`)
 touch no database.
 
-## Known failures (as of 2026-09-28, after issue #3)
-
-The full suite is 215 passed / 7 failed. These 7 were failing before the
-Grading v2 work and are **not** regressions:
-
-| Test | Cause |
-|---|---|
-| `grading/test_composite.py::TestCombine::test_wr_v1_weights_example` | Hard-coded expected value from pre-retune WR weights (WR v1.3). |
-| `grading/test_composite.py::TestCombine::test_te_v1_weights_example` | Same, TE weights (TE v1.2). |
-| `grading/test_composite.py::TestCombine::test_te_v1_blocking_weights_example` | Same, TE blocking weights. |
-| `ingest/test_depth_charts.py::TestSelectSnapshot::test_new_format_picks_latest_timestamp` | Fixture inserts into `players` without `slug`, now NOT NULL. |
-| `ingest/test_depth_charts.py::TestReplaceSnapshot::test_insert_then_replace_is_idempotent` | Same `slug` fixture drift. |
-| `ingest/test_snap_counts.py::TestUpdatePlayerSeasons::test_updates_only_matching_rows` | Same `slug` fixture drift. |
-| `ingest/test_snap_counts.py::TestUpdatePlayerSeasons::test_no_matching_player_season_row_is_silent` | Same `slug` fixture drift. |
-
-If you fix one, delete its row. If the count goes above 7, you broke something.
+The whole suite passes. If something fails, you broke it.
 
 ## Scoring regression check
 

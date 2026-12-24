@@ -71,6 +71,9 @@ def _synth_te_cohort(
             "drop_rate": drop_rate,
         }
     )
+    # League-average schedule: the opponent adjustment changes nothing.
+    for col in ("rec_epa_per_target", "success_rate_per_target"):
+        df[f"{col}_adj"] = df[col]
     df["role"] = [
         assign_te_role(int(r["n_targets"]), int(r["snaps_offense"])) for _, r in df.iterrows()
     ]

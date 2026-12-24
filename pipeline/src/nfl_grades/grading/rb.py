@@ -26,7 +26,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from nfl_grades.db import pipeline_run, transaction
-from nfl_grades.grading import empirical_bayes, preview, progress, scoring, zscore
+from nfl_grades.grading import empirical_bayes, opponent_rates, preview, progress, scoring, zscore
 from nfl_grades.grading.era_tier import _era_tier_for_season
 from nfl_grades.grading.filters import RB_REC_FILTER_SQL, RB_RUSH_FILTER_SQL, WEEK_PARITY_SQL
 from nfl_grades.grading.progress import COMPLETE, SeasonProgress
@@ -253,6 +253,14 @@ _FEATURES_SQL = text(f"""
 """)
 
 
+_CARRY_PLAYS_SQL = f"""
+    SELECT rusher_player_id AS gsis_id, posteam, defteam, week,
+           epa::float AS epa, success::int AS success
+    FROM plays
+    WHERE season = :season AND ({RB_RUSH_FILTER_SQL})
+"""
+
+
 def extract_features(
     conn: Connection,
     season: int,
@@ -320,7 +328,14 @@ def extract_features(
     )
     for col in int_cols:
         df[col] = df[col].fillna(0).astype(int)
-    return df
+    return opponent_rates.add_adjusted(
+        conn,
+        df,
+        season,
+        source=_CARRY_PLAYS_SQL,
+        values={"rush_epa_per_attempt": "epa", "rush_success_rate": "success"},
+        week_parity=week_parity,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -374,8 +389,8 @@ def compute_grades(
         k = RB_V1_SHRINKAGE_K[component]
         shrunk = empirical_bayes.shrink_series(raw, n, k=k)
         z = zscore.zscore(shrunk, qualified_mask=df["qualified"])
-        df[f"raw_{component}"] = raw
-        df[f"adjusted_{component}"] = shrunk  # v1: no opp-adj, so adjusted == shrunk
+        df[f"raw_{component}"] = df[opponent_rates.display_column(raw_col)]
+        df[f"adjusted_{component}"] = shrunk  # opponent-adjusted (ADR-0033), then shrunk
         df[f"z_{component}"] = z
 
         # A NaN z-score (n=0, missing NGS row, undefined raw metric) drops

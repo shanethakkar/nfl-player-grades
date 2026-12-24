@@ -123,28 +123,20 @@ class TestSelectSnapshot:
         snap, _, _ = _select_snapshot(df, 2024)
         assert snap.iloc[0]["position"] == "RG"
 
-    def test_new_format_picks_latest_timestamp(self) -> None:
+    def test_new_format_picks_the_last_snapshot_of_the_season(self) -> None:
+        """Offseason snapshots show next year's teams, so they don't count."""
         df = pd.DataFrame(
-            [
-                {
-                    "dt": "2025-09-01T10:00:00Z",
-                    "team": "KC",
-                    "gsis_id": "00-MAHOMES",
-                    "pos_abb": "QB",
-                    "pos_rank": 1,
-                },
-                {
-                    "dt": "2026-03-14T07:00:00Z",
-                    "team": "KC",
-                    "gsis_id": "00-MAHOMES",
-                    "pos_abb": "QB",
-                    "pos_rank": 1,
-                },
-            ]
+            {
+                "dt": ["2025-09-01T10:00:00Z", "2025-12-20T10:00:00Z", "2026-03-14T07:00:00Z"],
+                "team": "KC",
+                "gsis_id": "00-MAHOMES",
+                "pos_abb": "QB",
+                "pos_rank": 1,
+            }
         )
         snap, fmt, label = _select_snapshot(df, 2025)
         assert fmt == "timestamp-keyed"
-        assert label == "dt=2026-03-14T07:00:00Z"
+        assert label == "dt=2025-12-20T10:00:00Z"
         assert len(snap) == 1
 
     def test_unrecognized_schema_raises(self) -> None:
@@ -258,8 +250,8 @@ class TestReplaceSnapshot:
     def test_insert_then_replace_is_idempotent(self, conn, kc_team_id: int) -> None:
         player_id = conn.execute(
             text("""
-                INSERT INTO players (gsis_id, full_name, position, current_team_id)
-                VALUES ('TEST-DC-1', 'Depth Tester', 'QB', :t)
+                INSERT INTO players (gsis_id, slug, full_name, position, current_team_id)
+                VALUES ('TEST-DC-1', 'test-dc-1', 'Depth Tester', 'QB', :t)
                 RETURNING player_id
             """),
             {"t": kc_team_id},

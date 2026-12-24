@@ -1197,7 +1197,6 @@ def cb_candidates(engine: Engine) -> list[tuple[str, pd.DataFrame, bool]]:
       - missed_tackle_rate (already in Safety formula; check if CB-relevant)
       - tackles_per_snap (could be a CB skill signal)
     """
-    import nflreadpy as nfl
 
     candidates: list[tuple[str, pd.DataFrame, bool]] = []
 

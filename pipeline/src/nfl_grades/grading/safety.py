@@ -48,7 +48,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from nfl_grades.db import pipeline_run, transaction
-from nfl_grades.grading import empirical_bayes, preview, progress, scoring, zscore
+from nfl_grades.grading import coverage, empirical_bayes, preview, progress, scoring, zscore
 from nfl_grades.grading.era_tier import _era_tier_for_season
 from nfl_grades.grading.progress import COMPLETE, SeasonProgress
 from nfl_grades.grading.weights import (
@@ -147,6 +147,7 @@ _FEATURES_SQL = text("""
         s.tfl,
         s.sacks,
         s.missed_tackles,
+        s.pressures,
         COALESCE(ps_agg.snaps_defense, 0) AS snaps_defense
     FROM pfr_def_coverage_s s
     JOIN players p ON p.player_id = s.player_id
@@ -179,9 +180,8 @@ def extract_features(
         player_id, full_name, games, targets, completions, yards, tds_allowed,
         ints, pass_breakups, comb_tackles, tfl, sacks, missed_tackles,
         snaps_defense,
-        passer_rating_allowed, pbu_rate, target_rate,
-        tackles_per_snap, missed_tackle_rate,
-        backfield_disruption_per_snap, tackle_attempts
+        adj_yards_per_snap, passes_defended_per_snap, tfl_rate, pressure_rate,
+        tackles_per_snap, missed_tackle_rate, tackle_attempts
     """
     rows = (
         conn.execute(
@@ -197,7 +197,7 @@ def extract_features(
 
     int_cols = ("games", "targets", "completions", "yards", "tds_allowed",
                 "ints", "pass_breakups", "comb_tackles", "tfl",
-                "missed_tackles", "snaps_defense")
+                "missed_tackles", "pressures", "snaps_defense")
     for col in int_cols:
         if col in df.columns:
             df[col] = df[col].fillna(0).astype(int)
@@ -207,35 +207,13 @@ def extract_features(
         if col in df.columns:
             df[col] = df[col].astype("Float64").astype(float)
 
-    # NFL passer rating allowed when targeted (v1.1). Replaces separate
-    # comp_pct_allowed, yards_per_target_allowed, and int_rate components.
-    targets = df["targets"].astype(float).clip(lower=1)
-    comp_pct = df["completions"].astype(float) / targets
-    ypa = df["yards"].astype(float) / targets
-    td_pct = df["tds_allowed"].astype(float) / targets
-    int_pct = df["ints"].astype(float) / targets
-    a = ((comp_pct - 0.30) * 5).clip(lower=0.0, upper=2.375)
-    b = ((ypa - 3.0) * 0.25).clip(lower=0.0, upper=2.375)
-    c = (td_pct * 20).clip(lower=0.0, upper=2.375)
-    d = (2.375 - int_pct * 25).clip(lower=0.0, upper=2.375)
-    df["passer_rating_allowed"] = np.where(
-        df["targets"] > 0,
-        ((a + b + c + d) / 6.0 * 100.0).astype(float),
-        np.nan,
+    snaps = df["snaps_defense"].astype(float).where(df["snaps_defense"] > 0)
+    df["adj_yards_per_snap"] = coverage.adjusted_yards_per_snap(
+        yards=df["yards"], tds=df["tds_allowed"], ints=df["ints"], snaps=df["snaps_defense"]
     )
-
-    # PBU rate (PBU-only — INTs are captured inside passer_rating_allowed).
-    df["pbu_rate"] = np.where(
-        (df["targets"] > 0) & df["pass_breakups"].notna(),
-        df["pass_breakups"] / df["targets"],
-        np.nan,
-    )
-
-    df["target_rate"] = np.where(
-        df["snaps_defense"] > 0,
-        df["targets"] / df["snaps_defense"],
-        np.nan,
-    )
+    df["passes_defended_per_snap"] = df["pass_breakups"] / snaps
+    df["tfl_rate"] = df["tfl"] / snaps
+    df["pressure_rate"] = df["pressures"] / snaps
 
     df["tackles_per_snap"] = np.where(
         df["snaps_defense"] > 0,
@@ -256,13 +234,6 @@ def extract_features(
     df["missed_tackle_rate"] = np.where(
         df["tackle_attempts"] > 0,
         df["missed_tackles"] / df["tackle_attempts"],
-        np.nan,
-    )
-
-    sacks_safe = df["sacks"].fillna(0.0)
-    df["backfield_disruption_per_snap"] = np.where(
-        df["snaps_defense"] > 0,
-        (df["tfl"] + sacks_safe) / df["snaps_defense"],
         np.nan,
     )
 

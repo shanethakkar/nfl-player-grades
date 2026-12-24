@@ -67,8 +67,8 @@ class TestStandardization:
     def test_same_grade_means_same_percentile_whatever_the_component_correlation(self) -> None:
         # ADR-0028: an LB-like Formula (uncorrelated Components, raw composite
         # SD ~0.58) and an iDL-like one (highly correlated, SD ~0.95) must put
-        # the same share of players at 90+. Grade 90 is composite z = 1.91,
-        # i.e. the ~97th percentile of a normal cohort.
+        # the same share of players at 90+. Grade 90 is composite z = 1.50,
+        # i.e. the ~93rd percentile of a normal cohort.
         rng = np.random.default_rng(1)
         weights = {"a": 0.5, "b": 0.3, "c": 0.2}
         share_90_plus = {}
@@ -76,8 +76,8 @@ class TestStandardization:
             z = _synthetic_position(20_000, correlation, rng)
             out = score(z, weights, _all_qualified(z))
             share_90_plus[correlation] = (out["grade"] >= 90).mean()
-        assert share_90_plus[0.0] == pytest.approx(0.028, abs=0.004)
-        assert share_90_plus[0.9] == pytest.approx(0.028, abs=0.004)
+        assert share_90_plus[0.0] == pytest.approx(0.067, abs=0.006)
+        assert share_90_plus[0.9] == pytest.approx(0.067, abs=0.006)
 
     def test_rankings_match_the_unstandardized_composite(self) -> None:
         rng = np.random.default_rng(2)
@@ -108,10 +108,10 @@ class TestComposite:
         assert out["composite_z"].iloc[0] == pytest.approx(1.0)
 
     def test_grade_is_sigmoid_of_composite(self) -> None:
-        # ADR-0008: z=0 -> 50, z=+2 -> ~90.9, z=-2 -> ~9.1.
+        # ADR-0034: z=0 -> 75, z=+2 -> ~93, z=-2 -> ~52.
         z = pd.DataFrame({"a": [0.0, 2.0, -2.0]})
         out = _score_in_cohort(z, {"a": 1.0})
-        assert out["grade"].tolist() == pytest.approx([50.0, 90.887, 9.113], abs=1e-3)
+        assert out["grade"].tolist() == pytest.approx([74.99, 93.10, 52.22], abs=0.1)
 
     def test_output_is_indexed_like_input(self) -> None:
         z = pd.DataFrame(

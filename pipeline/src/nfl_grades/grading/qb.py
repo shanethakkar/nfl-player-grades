@@ -20,9 +20,10 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from nfl_grades.db import pipeline_run, transaction
-from nfl_grades.grading import empirical_bayes, preview, progress, scoring, zscore
+from nfl_grades.grading import empirical_bayes, opponent_rates, preview, progress, scoring, zscore
 from nfl_grades.grading.era_tier import _era_tier_for_season
 from nfl_grades.grading.filters import (
+    QB_DESIGNED_RUN_FILTER_SQL,
     QB_DROPBACK_FILTER_SQL,
     QB_DROPBACK_PLAYER_SQL,
     WEEK_PARITY_SQL,
@@ -31,6 +32,8 @@ from nfl_grades.grading.progress import COMPLETE, SeasonProgress
 from nfl_grades.grading.weights import (
     QB_V1_CONFIDENCE_FULL_DROPBACKS,
     QB_V1_QUALIFIED_MIN_DROPBACKS,
+    QB_V1_RAW_VALUE_COLS,
+    QB_V1_SAMPLE_SIZE_COLS,
     QB_V1_SHRINKAGE_K,
     QB_V1_WEIGHTS,
 )
@@ -107,21 +110,52 @@ _FEATURES_SQL = text(f"""
           AND {QB_DROPBACK_FILTER_SQL}
           AND {WEEK_PARITY_SQL}
     )
+    , designed_runs AS (
+        SELECT rusher_player_id AS gsis_id, COUNT(*) AS n, SUM(epa) AS epa
+        FROM plays
+        WHERE season = :season
+          AND {QB_DESIGNED_RUN_FILTER_SQL}
+          AND {WEEK_PARITY_SQL}
+        GROUP BY rusher_player_id
+    )
     SELECT
         pl.gsis_id                               AS gsis_id,
         p.player_id                              AS player_id,
         p.full_name                              AS full_name,
         COUNT(*)                                 AS n_dropbacks,
         COUNT(*) FILTER (WHERE pl.pass_attempt AND pl.cpoe IS NOT NULL) AS n_pass_attempts,
-        AVG(pl.epa)                              AS epa_per_dropback,
+        COUNT(*) + COALESCE(MAX(r.n), 0)         AS n_plays,
+        (SUM(pl.epa) + COALESCE(MAX(r.epa), 0))
+            / (COUNT(pl.epa) + COALESCE(MAX(r.n), 0)) AS epa_per_play,
         AVG(pl.cpoe) FILTER (WHERE pl.pass_attempt AND pl.cpoe IS NOT NULL) AS cpoe,
         AVG(pl.success::int)                     AS success_rate
     FROM dropbacks pl
     JOIN players p ON p.gsis_id = pl.gsis_id
+    LEFT JOIN designed_runs r ON r.gsis_id = pl.gsis_id
     WHERE p.position = 'QB'
     GROUP BY pl.gsis_id, p.player_id, p.full_name
     HAVING COUNT(*) >= 1
 """)
+
+
+_DROPBACK_PLAYS_SQL = f"""
+    SELECT {QB_DROPBACK_PLAYER_SQL} AS gsis_id, posteam, defteam, week,
+           CASE WHEN pass_attempt THEN cpoe END::float AS cpoe,
+           success::int AS success
+    FROM plays
+    WHERE season = :season AND {QB_DROPBACK_FILTER_SQL}
+"""
+
+# Dropbacks plus designed runs: everything a QB does with the ball.
+_ALL_PLAYS_SQL = f"""
+    SELECT {QB_DROPBACK_PLAYER_SQL} AS gsis_id, posteam, defteam, week, epa::float AS epa
+    FROM plays
+    WHERE season = :season AND {QB_DROPBACK_FILTER_SQL}
+    UNION ALL
+    SELECT rusher_player_id, posteam, defteam, week, epa::float
+    FROM plays
+    WHERE season = :season AND {QB_DESIGNED_RUN_FILTER_SQL}
+"""
 
 
 def extract_features(
@@ -134,8 +168,9 @@ def extract_features(
 
     Returns a DataFrame with columns:
         player_id, gsis_id, full_name,
-        n_dropbacks, n_pass_attempts,
-        epa_per_dropback, cpoe, success_rate
+        n_dropbacks, n_pass_attempts, n_plays,
+        epa_per_play, cpoe, success_rate,
+        and the opponent-adjusted <rate>_adj the Formula scores
     """
     rows = (
         conn.execute(_FEATURES_SQL, {"season": season, "week_parity": week_parity})
@@ -146,11 +181,18 @@ def extract_features(
     if df.empty:
         return df
     # Cast the decimal-typed aggregates to plain floats so numpy math works.
-    for col in ("epa_per_dropback", "cpoe", "success_rate"):
+    for col in ("epa_per_play", "cpoe", "success_rate"):
         df[col] = df[col].astype(float)
-    for col in ("n_dropbacks", "n_pass_attempts"):
+    for col in ("n_dropbacks", "n_pass_attempts", "n_plays"):
         df[col] = df[col].astype(int)
-    return df
+    df = opponent_rates.add_adjusted(
+        conn, df, season, source=_ALL_PLAYS_SQL, values={"epa_per_play": "epa"},
+        week_parity=week_parity,
+    )
+    return opponent_rates.add_adjusted(
+        conn, df, season, source=_DROPBACK_PLAYS_SQL,
+        values={"cpoe": "cpoe", "success_rate": "success"}, week_parity=week_parity,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -160,9 +202,8 @@ def extract_features(
 
 # Map (component_name -> (raw_value_col, sample_size_col)).
 _COMPONENT_SPECS: dict[str, tuple[str, str]] = {
-    "qb_epa_per_dropback": ("epa_per_dropback", "n_dropbacks"),
-    "qb_cpoe": ("cpoe", "n_pass_attempts"),
-    "qb_success_rate": ("success_rate", "n_dropbacks"),
+    component: (raw_col, QB_V1_SAMPLE_SIZE_COLS[component])
+    for component, raw_col in QB_V1_RAW_VALUE_COLS.items()
 }
 
 
@@ -202,8 +243,8 @@ def compute_grades(
         k = QB_V1_SHRINKAGE_K[component]
         shrunk = empirical_bayes.shrink_series(raw, n, k=k)
         z = zscore.zscore(shrunk, qualified_mask=df["qualified"])
-        df[f"raw_{component}"] = raw
-        df[f"adjusted_{component}"] = shrunk  # v1 has no opp adjustment so adjusted == shrunk
+        df[f"raw_{component}"] = df[opponent_rates.display_column(raw_col)]
+        df[f"adjusted_{component}"] = shrunk
         df[f"z_{component}"] = z
         z_frame[component] = z
 

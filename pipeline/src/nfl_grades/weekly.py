@@ -40,6 +40,9 @@ from nfl_grades.ingest._weeks import (
 
 logger = logging.getLogger(__name__)
 
+# Team grades need every defensive position, which PFR covers from 2018.
+TEAM_GRADES_MIN_SEASON = 2018
+
 # First seasons each source family covers (see the ingest modules).
 NGS_MIN_SEASON = 2016
 PFR_MIN_SEASON = 2018
@@ -134,7 +137,9 @@ def ingest_stages(season: int) -> list[Stage]:
 
 
 def grade_season(season: int) -> None:
-    """Every position, OL, team grades and team context in one transaction."""
+    """Every grade for a season in one transaction: positions, OL, teams and
+    team context (2018+, when defense starts), then the multi-season Rating."""
+    from nfl_grades.career import run as rating_run
     from nfl_grades.grading import run as grading_run
     from nfl_grades.grading import team, team_context
 
@@ -143,8 +148,10 @@ def grade_season(season: int) -> None:
         for position, result in summary.by_position.items():
             if isinstance(result, grading_run.NotGraded):
                 logger.warning("%s %d not graded: %s", position, season, result.reason)
-        team.run(season, conn=conn)
-        team_context.run(season, conn=conn)
+        if season >= TEAM_GRADES_MIN_SEASON:
+            team.run(season, conn=conn)
+            team_context.run(season, conn=conn)
+        rating_run.run(season, conn=conn)
 
 
 def run(

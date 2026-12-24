@@ -97,7 +97,7 @@ def _synth_features(
     yac_over_exp = 0.0 + 0.3 * skill + rng.normal(scale=0.1, size=n_total)
     yards_after_contact = 2.5 + 0.5 * skill + rng.normal(scale=0.15, size=n_total)
 
-    return pd.DataFrame(
+    df = pd.DataFrame(
         {
             "player_id": range(1, n_total + 1),
             "gsis_id": [f"00-{i:07d}" for i in range(n_total)],
@@ -118,6 +118,8 @@ def _synth_features(
             "fumble_rate": fumble_rate,
         }
     )
+    # League-average schedule: the opponent adjustment changes nothing.
+    return df.assign(**{f"{col}_adj": df[col] for col in ("rush_epa_per_attempt", "rush_success_rate")})
 
 
 # ---------------------------------------------------------------------------

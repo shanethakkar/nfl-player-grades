@@ -53,7 +53,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from nfl_grades.db import pipeline_run, transaction
-from nfl_grades.grading import empirical_bayes, preview, progress, scoring, zscore
+from nfl_grades.grading import coverage, empirical_bayes, preview, progress, scoring, zscore
 from nfl_grades.grading.era_tier import _era_tier_for_season
 from nfl_grades.grading.progress import COMPLETE, SeasonProgress
 from nfl_grades.grading.weights import (
@@ -152,6 +152,8 @@ _FEATURES_SQL = text("""
         pdc.tds,
         pdc.ints,
         pdc.pass_breakups,
+        pdc.comb_tackles,
+        pdc.missed_tackles,
         pdc.slot_pct,
         COALESCE(ps_agg.snaps_defense, 0) AS snaps_defense
     FROM pfr_def_coverage pdc
@@ -187,7 +189,8 @@ def extract_features(
         player_id, full_name,
         games, targets, completions, yards, yac, tds, ints, pass_breakups,
         slot_pct, snaps_defense,
-        passer_rating_allowed, yac_per_rec_allowed, target_rate, pbu_rate
+        adj_yards_per_snap, passes_defended_per_snap, target_rate,
+        tackles_per_snap, tackle_attempts, missed_tackle_rate
     """
     rows = (
         conn.execute(
@@ -203,7 +206,7 @@ def extract_features(
 
     # Coerce integer count columns.
     int_cols = ("games", "targets", "completions", "yards", "tds", "ints",
-                "pass_breakups", "snaps_defense")
+                "pass_breakups", "comb_tackles", "missed_tackles", "snaps_defense")
     for col in int_cols:
         if col in df.columns:
             df[col] = df[col].fillna(0).astype(int)
@@ -213,45 +216,17 @@ def extract_features(
         if col in df.columns:
             df[col] = df[col].astype("Float64").astype(float)
 
-    # NFL passer rating allowed when targeted. Combines comp%, yds/att, TDs,
-    # and INTs into one industry-standard coverage damage metric. v1.1
-    # replacement for separate comp_pct_allowed + int_rate components.
-    targets = df["targets"].astype(float).clip(lower=1)
-    comp_pct = df["completions"].astype(float) / targets
-    ypa = df["yards"].astype(float) / targets
-    td_pct = df["tds"].astype(float) / targets
-    int_pct = df["ints"].astype(float) / targets
-    a = ((comp_pct - 0.30) * 5).clip(lower=0.0, upper=2.375)
-    b = ((ypa - 3.0) * 0.25).clip(lower=0.0, upper=2.375)
-    c = (td_pct * 20).clip(lower=0.0, upper=2.375)
-    d = (2.375 - int_pct * 25).clip(lower=0.0, upper=2.375)
-    df["passer_rating_allowed"] = np.where(
-        df["targets"] > 0,
-        ((a + b + c + d) / 6.0 * 100.0).astype(float),
-        np.nan,
+    snaps = df["snaps_defense"].astype(float).where(df["snaps_defense"] > 0)
+    df["adj_yards_per_snap"] = coverage.adjusted_yards_per_snap(
+        yards=df["yards"], tds=df["tds"], ints=df["ints"], snaps=df["snaps_defense"]
     )
-
-    # YAC per reception: undefined when no completions, or when yac is NULL
-    # (missing from PFR for some seasons). Renormalized around in scoring.
-    df["yac_per_rec_allowed"] = np.where(
-        (df["completions"] > 0) & df["yac"].notna(),
-        df["yac"] / df["completions"],
-        np.nan,
-    )
-
-    # Target rate: targets per defensive snap. Captures QB avoidance.
-    df["target_rate"] = np.where(
-        df["snaps_defense"] > 0,
-        df["targets"] / df["snaps_defense"],
-        np.nan,
-    )
-
-    # PBU rate: NULL pass_breakups → NaN (CBs absent from nflverse stats).
-    # INTs are captured inside passer_rating_allowed, so this is PBU-only.
-    df["pbu_rate"] = np.where(
-        (df["targets"] > 0) & df["pass_breakups"].notna(),
-        df["pass_breakups"] / df["targets"],
-        np.nan,
+    df["passes_defended_per_snap"] = df["pass_breakups"] / snaps
+    # Targets per defensive snap: quarterbacks avoid the best corners.
+    df["target_rate"] = df["targets"] / snaps
+    df["tackles_per_snap"] = df["comb_tackles"] / snaps
+    df["tackle_attempts"] = df["comb_tackles"] + df["missed_tackles"]
+    df["missed_tackle_rate"] = (df["missed_tackles"] / df["tackle_attempts"]).where(
+        df["tackle_attempts"] > 0
     )
 
     return df

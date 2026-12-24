@@ -14,7 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from nfl_grades.db import get_engine
-from nfl_grades.grading import evaluation, panels
+from nfl_grades.grading import empirical_bayes, evaluation, panels
 from nfl_grades.grading.weights import TE_ROLE_BALANCED, TE_ROLE_BLOCKING
 
 SEASON = 2024
@@ -79,7 +79,7 @@ class TestLoad:
         stored = pd.DataFrame(
             conn.execute(
                 text("""
-                    SELECT g.player_id, g.composite_z, sc.component_name, sc.raw_value
+                    SELECT g.player_id, g.composite_z, sc.component_name, sc.adjusted_value
                     FROM season_grades g
                     JOIN stat_components sc
                       ON sc.player_id = g.player_id AND sc.season = g.season
@@ -100,11 +100,20 @@ class TestLoad:
         assert sorted(full.index) == sorted(expected.index)
         np.testing.assert_allclose(full.loc[expected.index], expected, atol=1e-9)
 
-        raw = data.panel[data.panel["split"] == "full"].merge(
+        # Shrink as the grader does: what's stored beside the shrunk value is
+        # the plain rate shown on the site, not the opponent-adjusted one.
+        panel = data.panel[data.panel["split"] == "full"].copy()
+        panel["shrunk"] = pd.concat(
+            empirical_bayes.shrink_series(p["raw"], p["n"], k=source.shrinkage_k[name])
+            for name, p in panel.groupby("component")
+        )
+        merged = panel.merge(
             stored.rename(columns={"component_name": "component"}),
             on=["player_id", "component"],
         )
-        assert len(raw) == len(stored)
+        assert len(merged) == len(stored)
         np.testing.assert_allclose(
-            raw["raw"].to_numpy(float), raw["raw_value"].to_numpy(float), atol=1e-9
+            merged["shrunk"].to_numpy(float),
+            merged["adjusted_value"].to_numpy(float),
+            atol=1e-9,
         )

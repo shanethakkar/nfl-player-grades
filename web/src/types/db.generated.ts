@@ -160,6 +160,8 @@ export type PfrDefCoverageRow = {
   ints: number | null;
   pass_breakups: number | null;
   slot_pct: number | null;
+  comb_tackles: number | null;
+  missed_tackles: number | null;
 };
 
 export type PfrDefCoverageSRow = {
@@ -176,6 +178,7 @@ export type PfrDefCoverageSRow = {
   sacks: number | null;
   missed_tackles: number | null;
   tds_allowed: number | null;
+  pressures: number | null;
 };
 
 export type PfrDefLbRow = {
@@ -242,6 +245,20 @@ export type PipelineRunsRow = {
   notes: string | null;
 };
 
+export type PlayerRatingsRow = {
+  player_id: number;
+  season: number;
+  position: string;
+  rating: number;
+  rating_low: number;
+  rating_high: number;
+  rating_z: number;
+  percentile: number;
+  n_seasons: number;
+  ranked: boolean;
+  through_week: number | null;
+};
+
 export type PlayerSeasonsRow = {
   player_id: number;
   season: number;
@@ -269,6 +286,7 @@ export type PlayersRow = {
   last_updated: string;
   pfr_id: string | null;
   slug: string;
+  pff_position: string | null;
 };
 
 export type PlaysRow = {

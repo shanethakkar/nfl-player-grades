@@ -9,7 +9,7 @@ Pipeline per (season, position):
          composite.combine()        - weighted sum of Component z-scores,
                                       renormalized over those present
          standardize                - divide by the qualified cohort's SD
-         sigmoid.to_grade()         - 100 / (1 + exp(-k * (z - z0)))
+         sigmoid.to_grade()         - composite z to the 40-100 grade scale
          percentile                 - within the qualified cohort
 
 Pure functions operating on DataFrames; no DB I/O in this package.

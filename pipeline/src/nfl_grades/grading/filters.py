@@ -69,3 +69,30 @@ RB_REC_FILTER_SQL = f"""
     AND (two_point_attempt IS NULL OR two_point_attempt = FALSE)
     AND NOT {GARBAGE_TIME_SQL}
 """.strip()
+
+# Designed quarterback runs: called runs and sneaks. Kneels, scrambles
+# (already dropbacks) and botched snaps don't count.
+QB_DESIGNED_RUN_FILTER_SQL = f"""
+    {RB_RUSH_FILTER_SQL}
+    AND (aborted_play IS NULL OR aborted_play = FALSE)
+    AND rusher_player_id IN (SELECT gsis_id FROM players WHERE position = 'QB')
+""".strip()
+
+# An LB-listed defender who is really a stand-up edge rusher (ADR-0032).
+# Expects a ``target_rate`` expression (targets per defensive snap) and a
+# ``pff`` column expression. Rarely covering is necessary for both rules;
+# PFF's career code settles it, and players without one (mostly rookies)
+# need a stricter coverage rate.
+EDGE_MAX_TARGET_RATE = 0.035
+EDGE_MAX_TARGET_RATE_NO_PFF = 0.03
+
+
+def lb_is_edge_sql(target_rate: str, pff: str) -> str:
+    """SQL condition: true or false, never null."""
+    return f"""(
+        ({target_rate}) < {EDGE_MAX_TARGET_RATE}
+        AND (
+            {pff} IS NOT DISTINCT FROM 'ED'
+            OR ({pff} IS NULL AND ({target_rate}) < {EDGE_MAX_TARGET_RATE_NO_PFF})
+        )
+    )"""

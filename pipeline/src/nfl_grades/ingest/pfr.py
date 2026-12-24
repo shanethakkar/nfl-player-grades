@@ -47,6 +47,7 @@ _SUM_COLS = {
     "def_yards_after_catch":    "yac",
     "def_receiving_td_allowed": "tds",
     "def_ints":                 "ints",
+    "def_missed_tackles":       "missed_tackles",
 }
 
 
@@ -82,9 +83,12 @@ def run(season: int, *, refresh: bool = False) -> RunResult:
     with pipeline_run("ingest:pfr_def_coverage", season=season) as handle:
         with engine.begin() as conn:
             pfr_to_player = _pfr_to_player_lookup(conn, season)
-            player_id_to_pbu = _build_player_id_to_pbu(conn, ps_df, season)
+            player_id_to_pbu = _player_season_totals(conn, ps_df, season, ["def_pass_defended"])
+            player_id_to_tackles = _player_season_totals(
+                conn, ps_df, season, ["def_tackles_solo", "def_tackle_assists"]
+            )
             rows, skipped_no_match, skipped_not_cb = _build_rows(
-                df_agg, season, pfr_to_player, player_id_to_pbu
+                df_agg, season, pfr_to_player, player_id_to_pbu, player_id_to_tackles
             )
             written = _upsert(conn, rows, season)
 
@@ -174,12 +178,12 @@ def _pfr_to_player_lookup(conn: Connection, season: int) -> dict[str, tuple[int,
     return {pfr_id: (player_id, position_played) for pfr_id, player_id, position_played in rows}
 
 
-def _build_player_id_to_pbu(
-    conn: Connection, ps_df: pd.DataFrame, season: int
+def _player_season_totals(
+    conn: Connection, ps_df: pd.DataFrame, season: int, columns: list[str]
 ) -> dict[int, int]:
-    """Return internal player_id -> season PBU count from nflverse player stats.
+    """Return internal player_id -> season total of ``columns`` from nflverse stats.
 
-    Filters nflverse to REG season, aggregates def_pass_defended, then maps
+    Filters nflverse to REG season, sums ``columns``, then maps
     GSIS IDs to internal player_ids using player_seasons for the given season
     (position-agnostic — the CB filter is already applied upstream via
     _pfr_to_player_lookup, so we just need the GSIS bridge here).
@@ -189,10 +193,10 @@ def _build_player_id_to_pbu(
     if reg.empty:
         return {}
 
-    gsis_to_pbu: dict[str, int] = (
-        reg.groupby("player_id")["def_pass_defended"]
+    gsis_to_total: dict[str, int] = (
+        reg.groupby("player_id")[columns]
         .sum()
-        .fillna(0)
+        .sum(axis=1)
         .astype(int)
         .to_dict()
     )
@@ -214,8 +218,8 @@ def _build_player_id_to_pbu(
     gsis_to_internal = {gsis_id: player_id for player_id, gsis_id in db_rows}
 
     return {
-        gsis_to_internal[gsis]: pbu
-        for gsis, pbu in gsis_to_pbu.items()
+        gsis_to_internal[gsis]: total
+        for gsis, total in gsis_to_total.items()
         if gsis in gsis_to_internal
     }
 
@@ -225,6 +229,7 @@ def _build_rows(
     season: int,
     pfr_to_player: dict[str, tuple[int, str]],
     player_id_to_pbu: dict[int, int],
+    player_id_to_tackles: dict[int, int],
 ) -> tuple[list[dict[str, object]], int, int]:
     """Convert aggregated DataFrame rows to dicts for DB insertion.
 
@@ -267,6 +272,8 @@ def _build_rows(
                 "tds": _int_or_none(row.get("tds")),
                 "ints": _int_or_none(row.get("ints")),
                 "pass_breakups": player_id_to_pbu.get(player_id),  # from nflverse player_stats
+                "comb_tackles": player_id_to_tackles.get(player_id),
+                "missed_tackles": _int_or_none(row.get("missed_tackles")),
                 "slot_pct": None,   # not available in nflreadpy pfr_advstats_def
             }
         )
@@ -285,10 +292,10 @@ _DELETE_SQL = text("DELETE FROM pfr_def_coverage WHERE season = :season")
 _INSERT_SQL = text("""
     INSERT INTO pfr_def_coverage
         (player_id, season, games, targets, completions, yards, yac, tds,
-         ints, pass_breakups, slot_pct)
+         ints, pass_breakups, comb_tackles, missed_tackles, slot_pct)
     VALUES
         (:player_id, :season, :games, :targets, :completions, :yards, :yac, :tds,
-         :ints, :pass_breakups, :slot_pct)
+         :ints, :pass_breakups, :comb_tackles, :missed_tackles, :slot_pct)
 """)
 
 

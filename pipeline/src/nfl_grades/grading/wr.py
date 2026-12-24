@@ -45,7 +45,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from nfl_grades.db import pipeline_run, transaction
-from nfl_grades.grading import empirical_bayes, preview, progress, scoring, zscore
+from nfl_grades.grading import empirical_bayes, opponent_rates, preview, progress, scoring, zscore
 from nfl_grades.grading.era_tier import _era_tier_for_season
 from nfl_grades.grading.filters import RB_REC_FILTER_SQL, WEEK_PARITY_SQL
 from nfl_grades.grading.progress import COMPLETE, SeasonProgress
@@ -227,16 +227,6 @@ _FEATURES_SQL = text(f"""
         WHERE season = :season AND season_type = 'REG' AND week > 0
           AND {WEEK_PARITY_SQL}
         GROUP BY player_id
-    ),
-    ftn_agg AS (
-        -- FTN charting (2022+), one row per week.
-        SELECT player_id,
-               SUM(catchable_balls) AS catchable_balls,
-               SUM(drops)           AS drops
-        FROM ftn_receiving_weekly
-        WHERE season = :season
-          AND {WEEK_PARITY_SQL}
-        GROUP BY player_id
     )
     SELECT
         rec_agg.player_id,
@@ -247,8 +237,6 @@ _FEATURES_SQL = text(f"""
         COALESCE(rec_yac_agg.n_rec_with_xyac, 0)     AS n_rec_with_xyac,
         COALESCE(earn_rate_agg.n_team_pass_att_active, 0)
                                                      AS n_team_pass_att_active,
-        COALESCE(ftn.catchable_balls, 0)             AS n_catchable_balls,
-        ftn.drops                                    AS n_drops,
         rec_agg.rec_epa_per_target,
         rec_agg.success_rate_per_target,
         rec_yac_agg.yac_over_expected_per_rec,
@@ -259,18 +247,21 @@ _FEATURES_SQL = text(f"""
         CASE WHEN COALESCE(earn_rate_agg.n_team_pass_att_active, 0) > 0 THEN
             rec_agg.n_targets::float
                 / earn_rate_agg.n_team_pass_att_active
-        END AS target_earn_rate,
-        CASE WHEN ftn.catchable_balls > 0 THEN
-            ftn.drops::float / ftn.catchable_balls
-        END AS drop_rate
+        END AS target_earn_rate
     FROM rec_agg
     LEFT JOIN rec_yac_agg USING (player_id)
     LEFT JOIN earn_rate_agg USING (player_id)
     LEFT JOIN ngs_sep_agg USING (player_id)
-    LEFT JOIN ftn_agg ftn
-        ON ftn.player_id = rec_agg.player_id
     WHERE rec_agg.n_targets >= :min_targets
 """)
+
+
+_TARGET_PLAYS_SQL = f"""
+    SELECT receiver_player_id AS gsis_id, posteam, defteam, week,
+           epa::float AS epa, success::int AS success
+    FROM plays
+    WHERE season = :season AND ({RB_REC_FILTER_SQL})
+"""
 
 
 def extract_features(
@@ -291,10 +282,10 @@ def extract_features(
 
         player_id, gsis_id, full_name,
         n_targets, n_receptions, n_rec_with_xyac,
-        n_team_pass_att_active, n_catchable_balls, n_drops,
+        n_team_pass_att_active,
         rec_epa_per_target, success_rate_per_target,
         yac_over_expected_per_rec, separation,
-        target_earn_rate, drop_rate
+        target_earn_rate
     """
     rows = (
         conn.execute(
@@ -319,7 +310,6 @@ def extract_features(
         "yac_over_expected_per_rec",
         "separation",
         "target_earn_rate",
-        "drop_rate",
     )
     for col in float_cols:
         if col in df.columns:
@@ -330,12 +320,17 @@ def extract_features(
         "n_receptions",
         "n_rec_with_xyac",
         "n_team_pass_att_active",
-        "n_catchable_balls",
-        "n_drops",
     )
     for col in int_cols:
         df[col] = df[col].fillna(0).astype(int)
-    return df
+    return opponent_rates.add_adjusted(
+        conn,
+        df,
+        season,
+        source=_TARGET_PLAYS_SQL,
+        values={"rec_epa_per_target": "epa", "success_rate_per_target": "success"},
+        week_parity=week_parity,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -383,7 +378,7 @@ def compute_grades(
         k = WR_V1_SHRINKAGE_K[component]
         shrunk = empirical_bayes.shrink_series(raw, n, k=k)
         z = zscore.zscore(shrunk, qualified_mask=df["qualified"])
-        df[f"raw_{component}"] = raw
+        df[f"raw_{component}"] = df[opponent_rates.display_column(raw_col)]
         df[f"adjusted_{component}"] = shrunk  # v1: no opp-adj, adjusted == shrunk
         df[f"z_{component}"] = z
 

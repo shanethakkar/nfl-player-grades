@@ -458,6 +458,28 @@ def grade_teams(season: int) -> None:
 
 @main.command()
 @click.option("--season", type=int, required=True)
+def rate(season: int) -> None:
+    """Compute the multi-season Rating from grades already written (ADR-0034)."""
+    from .career import run as rating_run
+
+    result = rating_run.run(season=season)
+    click.echo(f"season={result.season} ratings={result.ratings_written}")
+
+
+@main.command()
+@click.option("--first", type=int, default=2016, show_default=True)
+@click.option("--last", type=int, required=True)
+@click.option("--refresh", is_flag=True, help="Bypass parquet cache and re-fetch.")
+def restate(first: int, last: int, refresh: bool) -> None:
+    """Regrade past seasons after a Formula change. Rewrites their grades."""
+    from . import restate as restate_mod
+
+    done = restate_mod.run(first, last, refresh=refresh)
+    click.echo(f"restated {', '.join(map(str, done))}")
+
+
+@main.command()
+@click.option("--season", type=int, required=True)
 @click.option("--position", type=str, required=True)
 @click.option(
     "--weight",
@@ -813,13 +835,6 @@ def backfill_team_context(season: int) -> None:
 
     n_abbr, n_epa = backfill_run(season)
     click.echo(f"season={season} team_abbr_updated={n_abbr} team_epa_written={n_epa}")
-
-
-@main.command()
-def career() -> None:
-    """Compute career grades from existing season grades."""
-    # TODO(step 8): wire up pipeline.career.run()
-    click.echo("[stub] career smoothing")
 
 
 @main.command()
