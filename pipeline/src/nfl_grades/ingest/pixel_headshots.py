@@ -1,33 +1,29 @@
-"""Pixelated player headshot generator.
+"""Pixel portraits of the players the site shows.
 
-Pipeline:
-    1. Resolve target players (from DB filter: position, season, qualified)
-    2. Look up each player's nflverse headshot URL (cached players parquet)
-    3. Call Replicate `fofr/face-to-many` with the Variant G recipe
-       (instant_id_strength=0.85, control_depth_strength=0.6, weighted
-       skin/hair anchors, eye-artifact negatives) and a prompt that
-       interpolates the player's position + team color descriptor.
-    4. Pipe result through `851-labs/background-remover` for transparency.
-    5. Square-crop, resize to 320×320 and save to
-       web/public/portraits/{gsis_id}.webp.
-    6. Record the team whose jersey it shows in web/src/lib/portraits.json.
-       The site only shows a portrait while the player is on that team.
+1. Pick players: everyone ranked this season, plus every current starter. Offensive linemen aren't shown, so they're left out.
+2. Look up each player's NFL headshot in the nflverse players file.
+3. Draw it with Replicate `fofr/face-to-many`, in his team's colours.
+4. Remove the background with `851-labs/background-remover`.
+5. Save web/public/portraits/{gsis_id}.webp, and record the team whose jersey
+   it shows in web/src/lib/portraits.json. The site only shows a portrait
+   while the player is on that team.
 
-Skips players who already have a portrait in their current jersey unless
-`force=True`, so a player who changed teams is drawn again. Check new
-portraits by eye: the background remover sometimes leaves blocks behind. Throttled: 12s between API calls (Replicate's free-tier
-rate limit while account credit is below $5).
+A player who already has a portrait in his current jersey is skipped, so a
+rerun only draws who is new or has changed teams. A portrait costs about half
+a cent.
 
-See `/headshot-preview` (during development) for the variant ladder
-(A through G) that landed on this recipe.
+Check new portraits by eye: the background remover sometimes leaves blocks
+behind. Draw those again with `--gsis-id ... --force --seed <another number>`.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -53,9 +49,11 @@ BG_REMOVER = (
     "a029dff38972b5fda4ec5d75d7d1cd25aeff621d2cf4946a41055d7db66b80bc"
 )
 
-# Replicate rate-limits new accounts (< $5 credit) to 6 predictions/min.
-# 12s gives us 5 req/min with margin; safer than tight 10s.
-THROTTLE_SECONDS = 12
+API = "https://api.replicate.com/v1"
+
+# Replicate allows accounts with less than $5 of credit 6 requests a minute.
+REQUESTS_PER_MINUTE = 5
+WORKERS = 8
 
 # Portraits are keyed by gsis_id, the league's own player ID, because
 # player_id differs between databases.
@@ -149,10 +147,9 @@ def _build_prompt(position_label: str, team_abbr: str) -> str:
 
 @dataclass(frozen=True)
 class HeadshotTarget:
-    player_id: int
     full_name: str
     position: str
-    team_abbr: str | None
+    team_abbr: str
     gsis_id: str
     source_url: str
 
@@ -160,72 +157,69 @@ class HeadshotTarget:
 def _load_targets(
     conn: Connection,
     *,
-    position: str | None,
     season: int,
-    qualified_only: bool,
-    player_id: int | None,
+    position: str | None,
+    gsis_ids: tuple[str, ...],
 ) -> list[HeadshotTarget]:
-    """Resolve which players to generate, joined with their nflverse
-    headshot URL from the cached players parquet. Players without a URL
-    are dropped (logged at WARNING)."""
-    where = ["sg.season = :season"]
-    params: dict[str, object] = {"season": season}
-    if position is not None:
-        where.append("sg.position = :position")
-        params["position"] = position
-    if qualified_only:
-        where.append("sg.qualified = TRUE")
-    if player_id is not None:
-        where.append("p.player_id = :player_id")
-        params["player_id"] = player_id
+    """Players to draw. Naming `gsis_ids` overrides the other filters."""
+    rows = conn.execute(
+        text(
+            """
+            WITH chart AS (
+                SELECT DISTINCT ON (dc.player_id)
+                       dc.player_id, t.abbr,
+                       dc.depth_order <= CASE WHEN dc.position = 'WR' THEN 3 ELSE 1 END
+                           AS starts
+                FROM depth_charts dc
+                JOIN teams t USING (team_id)
+                WHERE dc.season = :season AND dc.week = 99
+                  AND dc.position NOT IN
+                      ('LT', 'LG', 'C', 'RG', 'RT', 'LS', 'H', 'KR', 'PR', 'FB')
+                ORDER BY dc.player_id, dc.depth_order
+            )
+            SELECT p.gsis_id, p.full_name,
+                   COALESCE(r.position, p.position) AS position,
+                   COALESCE(chart.abbr, sg.team_abbr) AS team_abbr,
+                   COALESCE(r.ranked, FALSE)
+                       OR COALESCE(chart.starts, FALSE) AS shown
+            FROM players p
+            LEFT JOIN chart USING (player_id)
+            LEFT JOIN LATERAL (
+                SELECT position, ranked FROM player_ratings pr
+                WHERE pr.player_id = p.player_id AND pr.season = :season
+                ORDER BY pr.ranked DESC, pr.rating DESC LIMIT 1
+            ) r ON TRUE
+            LEFT JOIN LATERAL (
+                SELECT team_abbr FROM season_grades g
+                WHERE g.player_id = p.player_id AND g.season = :season LIMIT 1
+            ) sg ON TRUE
+            WHERE p.gsis_id IS NOT NULL
+            ORDER BY p.full_name
+            """
+        ),
+        {"season": season},
+    ).mappings()
 
-    sql = f"""
-        SELECT DISTINCT
-            p.player_id, p.full_name, p.gsis_id,
-            sg.position,
-            sg.team_abbr
-        FROM season_grades sg
-        JOIN players p ON p.player_id = sg.player_id
-        WHERE {" AND ".join(where)}
-        ORDER BY p.full_name
-    """
-    rows = conn.execute(text(sql), params).mappings().all()
-    if not rows:
-        return []
+    players = cache_or_fetch("players")
+    if hasattr(players, "to_pandas"):
+        players = players.to_pandas()
+    with_url = players[["gsis_id", "headshot"]].dropna()
+    urls = dict(zip(with_url["gsis_id"], with_url["headshot"], strict=True))
 
-    # Map gsis_id → headshot URL via the cached players parquet (single read,
-    # not per-player). This avoids a network call inside the per-player loop.
-    players_df = cache_or_fetch("players")
-    if hasattr(players_df, "to_pandas"):
-        players_df = players_df.to_pandas()
-    url_by_gsis: dict[str, str] = {}
-    for _, pr in players_df[["gsis_id", "headshot"]].dropna().iterrows():
-        url_by_gsis[str(pr["gsis_id"])] = str(pr["headshot"])
-
-    targets: list[HeadshotTarget] = []
-    missing_url = 0
+    targets = []
     for r in rows:
-        gsis = r["gsis_id"]
-        if not gsis:
-            missing_url += 1
+        if gsis_ids:
+            if r["gsis_id"] not in gsis_ids:
+                continue
+        elif not r["shown"] or (position and r["position"] != position):
             continue
-        url = url_by_gsis.get(str(gsis))
-        if not url:
-            logger.warning("no nflverse headshot for %s (gsis=%s)", r["full_name"], gsis)
-            missing_url += 1
+        url = urls.get(r["gsis_id"])
+        if not url or not r["team_abbr"]:
+            logger.warning("no headshot or team for %s", r["full_name"])
             continue
         targets.append(
-            HeadshotTarget(
-                player_id=int(r["player_id"]),
-                full_name=str(r["full_name"]),
-                position=str(r["position"]),
-                team_abbr=r["team_abbr"],
-                gsis_id=str(gsis),
-                source_url=url,
-            )
+            HeadshotTarget(r["full_name"], r["position"], r["team_abbr"], r["gsis_id"], url)
         )
-    if missing_url:
-        logger.warning("dropped %d players with no resolvable headshot URL", missing_url)
     return targets
 
 
@@ -248,12 +242,34 @@ def _download(url: str) -> bytes:
         return resp.read()
 
 
-def _to_url(replicate_output: object) -> str:
-    """Replicate returns either a FileOutput object, a list of them, or
-    a plain URL string depending on model + version. Normalize."""
-    if isinstance(replicate_output, list):
-        return str(replicate_output[0])
-    return str(replicate_output)
+def _run_model(model: str, inputs: dict[str, object]) -> str:
+    """Run a Replicate model and return the URL of its image."""
+
+    def call(url: str, body: dict[str, object] | None = None) -> dict:
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(body).encode() if body else None,
+            headers={
+                "Authorization": f"Bearer {settings.replicate_api_token}",
+                "Content-Type": "application/json",
+                "User-Agent": "nflgrades",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return json.load(resp)
+
+    version = model.split(":")[1]
+    job = call(f"{API}/predictions", {"version": version, "input": inputs})
+    deadline = time.monotonic() + 600
+    while job["status"] in ("starting", "processing"):
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"prediction {job['id']} is still running")
+        time.sleep(3)
+        job = call(f"{API}/predictions/{job['id']}")
+    if job["status"] != "succeeded":
+        raise RuntimeError(f"prediction {job['status']}: {job.get('error')}")
+    output = job["output"]
+    return output[0] if isinstance(output, list) else output
 
 
 # --- Replicate calls -------------------------------------------------------
@@ -262,32 +278,30 @@ def _to_url(replicate_output: object) -> str:
 DEFAULT_SEED = 99
 
 
-def _stylize_and_remove_bg(
-    replicate_client,
-    source_url: str,
-    position: str,
-    team_abbr: str | None,
-    seed: int = DEFAULT_SEED,
-) -> Image.Image:
-    """One full Variant G generation: face-to-many → bg removal. Returns
-    a square-cropped PIL Image at ~736x736 RGBA. Throttles before each
-    API call to stay under Replicate's free-tier rate limit.
+class _Pace:
+    """Spaces requests out evenly across threads."""
 
-    `seed` is exposed because the model is stochastic — when a player's
-    initial generation has artifacts (bad bg removal, weird eyes), the
-    standard fix is to re-roll with a different seed before changing
-    the recipe.
-    """
-    team_for_prompt = team_abbr or "NE"  # arbitrary fallback if team unknown
-    prompt = _build_prompt(position, team_for_prompt)
+    def __init__(self, per_minute: int) -> None:
+        self._gap = 60 / per_minute
+        self._lock = threading.Lock()
+        self._next = 0.0
 
-    logger.info("  face-to-many...")
-    stylized = replicate_client.run(
+    def wait(self) -> None:
+        with self._lock:
+            now = time.monotonic()
+            at = max(now, self._next)
+            self._next = at + self._gap
+        time.sleep(at - now)
+
+
+def _draw(pace: _Pace, target: HeadshotTarget, seed: int) -> Image.Image:
+    pace.wait()
+    drawn = _run_model(
         FACE_TO_MANY,
-        input={
-            "image": source_url,
+        {
+            "image": target.source_url,
             "style": "Pixels",
-            "prompt": prompt,
+            "prompt": _build_prompt(target.position, target.team_abbr),
             "negative_prompt": NEGATIVE_PROMPT,
             "prompt_strength": 4.5,
             "denoising_strength": 0.65,
@@ -296,16 +310,12 @@ def _stylize_and_remove_bg(
             "seed": seed,
         },
     )
-    stylized_url = _to_url(stylized)
-
-    logger.info("  throttling %ds...", THROTTLE_SECONDS)
-    time.sleep(THROTTLE_SECONDS)
-
-    logger.info("  background-remover...")
-    bg_out = replicate_client.run(BG_REMOVER, input={"image": stylized_url})
-    bg_url = _to_url(bg_out)
-    img = Image.open(BytesIO(_download(bg_url))).convert("RGBA")
-    return _square_crop(img)
+    pace.wait()
+    cut_out = _run_model(BG_REMOVER, {"image": drawn})
+    img = Image.open(BytesIO(_download(cut_out))).convert("RGBA")
+    return _square_crop(img).resize(
+        (PORTRAIT_SIZE, PORTRAIT_SIZE), Image.Resampling.LANCZOS
+    )
 
 
 # --- Which jersey each portrait shows --------------------------------------
@@ -331,100 +341,66 @@ class RunResult:
     targeted: int
     generated: int
     skipped_existing: int
-    skipped_no_url: int
     failed: int
 
 
 def run(
     *,
+    season: int,
     position: str | None = None,
-    season: int = 2025,
-    qualified_only: bool = True,
-    player_id: int | None = None,
+    gsis_ids: tuple[str, ...] = (),
+    limit: int | None = None,
     force: bool = False,
     seed: int = DEFAULT_SEED,
+    per_minute: int = REQUESTS_PER_MINUTE,
 ) -> RunResult:
-    """Generate pixel headshots for the targeted players. See module docstring."""
-    import replicate  # imported here so the module is cheap to load even
-                      # when only used for `--help`
-
+    """Draw the portraits that are missing. See the module docstring."""
     if not settings.replicate_api_token:
-        raise RuntimeError(
-            "REPLICATE_API_TOKEN not set in .env — add it before running."
-        )
-    replicate_client = replicate.Client(api_token=settings.replicate_api_token)
+        raise RuntimeError("REPLICATE_API_TOKEN not set in .env")
 
     PORTRAITS_DIR.mkdir(parents=True, exist_ok=True)
     teams = _load_teams()
 
-    engine = get_engine()
-    with pipeline_run(
-        "ingest:pixel_headshots",
-        season=season,
-    ) as handle:
-        with engine.connect() as conn:
+    with pipeline_run("ingest:pixel_headshots", season=season) as handle:
+        with get_engine().connect() as conn:
             targets = _load_targets(
-                conn,
-                position=position,
-                season=season,
-                qualified_only=qualified_only,
-                player_id=player_id,
+                conn, season=season, position=position, gsis_ids=gsis_ids
             )
+        todo = [
+            t
+            for t in targets
+            if force
+            or teams.get(t.gsis_id) != t.team_abbr
+            or not (PORTRAITS_DIR / f"{t.gsis_id}.webp").exists()
+        ]
+        skipped = len(targets) - len(todo)
+        todo = todo[:limit]
+        logger.info("drawing %d of %d players", len(todo), len(targets))
 
-        if not targets:
-            logger.warning("no targets matched filters")
-            return RunResult(0, 0, 0, 0, 0)
-
-        logger.info("targeted=%d players", len(targets))
-
-        generated = 0
-        skipped_existing = 0
-        failed = 0
-        first_call = True
-        for i, t in enumerate(targets, 1):
-            out_path = PORTRAITS_DIR / f"{t.gsis_id}.webp"
-            if out_path.exists() and teams.get(t.gsis_id) == t.team_abbr and not force:
-                logger.info("[%d/%d] %s — skip (exists)", i, len(targets), t.full_name)
-                skipped_existing += 1
-                continue
-
-            logger.info("[%d/%d] %s (%s, %s)", i, len(targets), t.full_name, t.position, t.team_abbr)
-
-            # Throttle before the first call too (in case a previous run
-            # used up the burst window).
-            if not first_call:
-                logger.info("  throttling %ds before next player...", THROTTLE_SECONDS)
-                time.sleep(THROTTLE_SECONDS)
-            first_call = False
-
-            try:
-                img = _stylize_and_remove_bg(replicate_client, t.source_url, t.position, t.team_abbr, seed=seed)
-                img.resize((PORTRAIT_SIZE, PORTRAIT_SIZE), Image.Resampling.LANCZOS).save(
-                    out_path, quality=82, method=6
-                )
-                if t.team_abbr:
-                    teams[t.gsis_id] = t.team_abbr
-                    _save_teams(teams)
+        pace = _Pace(per_minute)
+        generated = failed = 0
+        with ThreadPoolExecutor(WORKERS) as pool:
+            jobs = {pool.submit(_draw, pace, t, seed): t for t in todo}
+            for job in as_completed(jobs):
+                t = jobs[job]
+                try:
+                    img = job.result()
+                except Exception as exc:  # noqa: BLE001 - log and carry on
+                    logger.error("%s failed: %s", t.full_name, exc)
+                    failed += 1
+                    continue
+                img.save(PORTRAITS_DIR / f"{t.gsis_id}.webp", quality=82, method=6)
+                teams[t.gsis_id] = t.team_abbr
+                _save_teams(teams)
                 generated += 1
-                logger.info("  saved %s", out_path.name)
-            except Exception as exc:  # noqa: BLE001 — log + continue
-                logger.exception("  FAILED for %s: %s", t.full_name, exc)
-                failed += 1
+                logger.info("%d/%d %s", generated + failed, len(todo), t.full_name)
 
-        result = RunResult(
-            targeted=len(targets),
-            generated=generated,
-            skipped_existing=skipped_existing,
-            skipped_no_url=0,  # counted inside _load_targets warnings
-            failed=failed,
-        )
         handle.rows_written = generated
         handle.note(
-            f"generated={generated} skipped_existing={skipped_existing} "
+            f"generated={generated} skipped_existing={skipped} "
             f"failed={failed} prompt_version={PROMPT_VERSION}"
         )
-
-    return result
+    return RunResult(len(targets), generated, skipped, failed)
 
 
 __all__ = ["RunResult", "run", "PROMPT_VERSION"]

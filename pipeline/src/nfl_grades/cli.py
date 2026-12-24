@@ -287,39 +287,41 @@ def ingest_defensive_stats(season: int, refresh: bool) -> None:
 
 
 @ingest.command(name="pixel-headshots")
-@click.option("--position", type=str, default=None,
-              help="Filter to a single position (QB/RB/WR/...). Omit to include all.")
-@click.option("--season", type=int, default=2025, show_default=True)
-@click.option("--qualified-only", is_flag=True, default=False,
-              help="Skip players who didn't qualify (recommended).")
-@click.option("--player-id", type=int, default=None,
-              help="Single player by player_id. Overrides other filters.")
+@click.option("--season", type=int, required=True)
+@click.option("--position", type=str, default=None, help="One position (QB, RB, WR, ...).")
+@click.option("--gsis-id", "gsis_ids", multiple=True,
+              help="Only this player. Repeat for more; overrides --position.")
+@click.option("--limit", type=int, default=None, help="Draw at most this many.")
 @click.option("--force", is_flag=True, default=False,
-              help="Regenerate even if the portrait already exists.")
+              help="Draw again even if the portrait already exists.")
 @click.option("--seed", type=int, default=99, show_default=True,
-              help="face-to-many seed. Change to re-roll a player whose initial generation had artifacts.")
+              help="Change it to redraw a portrait that came out badly.")
+@click.option("--per-minute", type=int, default=5, show_default=True,
+              help="Requests a minute. Raise it with $5 or more of Replicate credit.")
 def ingest_pixel_headshots(
-    position: str | None,
     season: int,
-    qualified_only: bool,
-    player_id: int | None,
+    position: str | None,
+    gsis_ids: tuple[str, ...],
+    limit: int | None,
     force: bool,
     seed: int,
+    per_minute: int,
 ) -> None:
-    """Generate pixel-art headshots via Replicate (face-to-many + bg removal).
+    """Draw missing pixel portraits with Replicate, about half a cent each.
 
-    Saves to web/public/portraits/{gsis_id}.webp.
-    Throttled to 6 req/min (Replicate free-tier rate limit).
+    Saves to web/public/portraits/{gsis_id}.webp. Needs REPLICATE_API_TOKEN
+    and `uv sync --extra portraits`.
     """
     from .ingest import pixel_headshots
 
     result = pixel_headshots.run(
-        position=position,
         season=season,
-        qualified_only=qualified_only,
-        player_id=player_id,
+        position=position,
+        gsis_ids=gsis_ids,
+        limit=limit,
         force=force,
         seed=seed,
+        per_minute=per_minute,
     )
     click.echo(
         f"targeted={result.targeted} "
