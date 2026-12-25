@@ -85,14 +85,16 @@ const shell = (p: Starter, className: string, children: React.ReactNode) =>
 function Spot({ p }: { p: Starter }) {
   return shell(
     p,
-    "flex w-[104px] flex-col overflow-hidden rounded-2xl bg-surface",
+    "flex w-[112px] flex-col overflow-hidden rounded-2xl bg-surface",
     <>
       <Portrait portrait={p.portrait} team={p.team} className="h-[62px] w-full" logoSize={38} />
-      <span className="flex items-center justify-between gap-1 px-2.5 pt-1.5">
+      <span className="flex items-center justify-between gap-1 px-2 pt-1.5">
         <span className="text-[13px] text-soft">{p.spot}</span>
         <Grade value={p.grade} className="text-[18px]" />
       </span>
-      <span className="truncate px-2.5 pb-2 text-[14px] font-medium leading-tight">{initial(p.name)}</span>
+      <span className="px-2 pb-2 text-[14px] font-medium leading-tight tracking-[-0.01em]">
+        {initial(p.name).replace(" ", "\u00a0")}
+      </span>
     </>,
   );
 }
@@ -104,11 +106,11 @@ function Line({ line, grade }: { line: Starter[]; grade: number | null }) {
         <span className="font-medium">Offensive line</span>
         <Grade value={grade} className="text-[24px]" />
       </div>
-      <ul className="mt-2.5 grid grid-cols-5 gap-2">
+      <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-2 lg:justify-between">
         {line.map((p) => (
-          <li key={p.id} className="min-w-0">
+          <li key={p.id}>
             <span className="block text-[13px] text-dim">{p.spot}</span>
-            <span className="block truncate text-[14px]" title={p.name}>
+            <span className="block text-[14px]" title={p.name}>
               {lastName(p.name)}
             </span>
           </li>

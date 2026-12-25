@@ -98,7 +98,7 @@ export function TeamTable({
       >
         <button
           type="button"
-          aria-label={c.label}
+          aria-label={c.label.startsWith(c.short) ? c.label : `${c.short}, ${c.label}`}
           onClick={() => setSort((s) => ({ key: c.key, asc: s.key === c.key && !s.asc }))}
           className={`inline-flex h-11 w-full items-center justify-end gap-0.5 whitespace-nowrap transition-colors hover:text-ink md:gap-1 ${on ? "text-ink" : ""}`}
         >

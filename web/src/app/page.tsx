@@ -51,8 +51,8 @@ export default async function HomePage() {
                   <span className="text-[13px] leading-tight text-soft">{position(key).tab}</span>
                   <Grade value={p.rating} className="text-[22px] sm:row-span-2 sm:text-[32px]" />
                   <span className="truncate font-medium leading-snug max-sm:col-span-2 max-sm:mt-1">
-                    <span className="max-sm:hidden">{p.name.length > 14 ? initial(p.name) : p.name}</span>
-                    <span className="text-[14px] sm:hidden">{lastName(p.name)}</span>
+                    <span className="max-sm:hidden lg:max-xl:hidden">{p.name.length > 14 ? initial(p.name) : p.name}</span>
+                    <span className="text-[14px] sm:max-lg:hidden xl:hidden">{lastName(p.name)}</span>
                   </span>
                 </span>
               </Link>
@@ -89,7 +89,7 @@ export default async function HomePage() {
                       className="row-link -mx-2 flex items-center gap-2.5 rounded-xl px-2 py-1.5"
                     >
                       <span className="min-w-0 grow truncate">
-                        {p.name}
+                        {key === "OL" && p.team ? nickname(p.team) : p.name}
                         {key !== "OL" && p.team && (
                           <span className="ml-2 text-[14px] text-dim">{p.team}</span>
                         )}
@@ -118,7 +118,7 @@ export default async function HomePage() {
             <h2 className="h2">Top teams</h2>
             <MoreLink href="/teams">All 32 teams</MoreLink>
           </div>
-          <ol className="mt-8 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+          <ol className="mt-8 grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
             {teams.slice(0, 8).map((t) => (
               <li key={t.id}>
                 <Link

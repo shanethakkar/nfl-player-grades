@@ -29,9 +29,9 @@ export function PositionTabs({
         <Link
           key={t.tab}
           href={boardHref(t.key, season)}
-          aria-label={t.name}
+          aria-label={t.key ? `${t.tab}, ${t.name}` : t.name}
           aria-current={t.key === current ? "page" : undefined}
-          className="control shrink-0 px-4"
+          className="control min-w-11 shrink-0 px-4"
         >
           {t.tab}
         </Link>

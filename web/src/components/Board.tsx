@@ -117,11 +117,28 @@ export function Board({
   // leave part of a third stat in view, so it is clear there is more to see.
   const scrolls = stats.length > 4;
   const headings = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const lined = useRef(0);
+  const onBodyScroll = () => {
+    if (!headings.current || !body.current) return;
+    headings.current.scrollLeft = body.current.scrollLeft;
+    lined.current = headings.current.scrollLeft;
+  };
+  // Focusing a half-hidden heading scrolls the headings on their own; bring the table along.
+  const onHeadingScroll = () => {
+    if (!headings.current || !body.current) return;
+    const moved = headings.current.scrollLeft - lined.current;
+    if (Math.abs(moved) <= 1) return;
+    // To the next whole column, where the table settles anyway.
+    const columns = headings.current.scrollLeft / 60;
+    body.current.scrollLeft = 60 * (moved > 0 ? Math.ceil(columns) : Math.floor(columns));
+    onBodyScroll();
+  };
   const PLAYER = scrolls ? "max-md:sticky max-md:left-0 max-md:z-[2] max-md:bg-page max-md:w-[var(--player)]" : "";
   const LEAD = scrolls
-    ? "max-md:sticky max-md:left-[var(--player)] max-md:z-[1] max-md:bg-page max-md:w-11 max-md:pr-2 max-md:border-r max-md:border-line"
+    ? "max-md:sticky max-md:left-[var(--player)] max-md:z-[1] max-md:bg-page max-md:w-11 max-md:pr-2 max-md:after:absolute max-md:after:inset-y-0 max-md:after:right-0 max-md:after:w-px max-md:after:bg-line"
     : "";
-  const STAT = scrolls ? "max-md:w-[60px] max-md:snap-start" : "max-md:pl-2";
+  const STAT = scrolls ? "max-md:w-[60px] max-md:snap-start" : "max-md:pl-2 max-md:[&_button]:-ml-2 max-md:[&_button]:w-[calc(100%+0.5rem)] max-md:min-w-[34px]";
 
   const sortButton = (c: Column, phone: boolean) => {
     const on = sort.key === c.key;
@@ -129,9 +146,9 @@ export function Board({
     return phone ? (
       <button
         type="button"
-        aria-label={`Sort by ${c.label}`}
+        aria-label={`${c.short}, sort by ${c.label}`}
         onClick={() => sortBy(c)}
-        className={`flex h-14 w-full flex-col items-end justify-end pb-2 text-right text-[13px] leading-[1.15] ${on ? "text-ink" : ""} ${scrolls && c !== lead ? "pl-1.5" : ""}`}
+        className={`flex h-14 w-full flex-col items-end justify-end pb-2 text-right text-[13px] focus-visible:[outline-offset:-2px] leading-[1.15] ${on ? "text-ink" : ""} ${scrolls && c !== lead ? "pl-1.5" : ""}`}
       >
         {on && <Arrow size={13} aria-hidden className="mb-0.5" />}
         {c.short}
@@ -164,7 +181,10 @@ export function Board({
   const who = isLine ? "Team" : "Player";
 
   return (
-    <div className="[--player:94px] min-[350px]:[--player:136px] min-[380px]:[--player:144px]">
+    <div
+      className="[--gutter:1rem] [--name:94px] min-[350px]:[--name:136px] min-[380px]:[--name:144px] sm:[--gutter:2rem]"
+      style={{ "--player": `max(var(--name), calc(100vw - 2 * var(--gutter) - ${44 + 60 * stats.length}px))` } as React.CSSProperties}
+    >
       {position && (
         <div role="group" aria-label="Stats shown" className="flex gap-1.5">
           {[false, true].map((a) => (
@@ -187,6 +207,7 @@ export function Board({
       {scrolls && (
         <div
           ref={headings}
+          onScroll={onHeadingScroll}
           className="sticky top-0 z-10 mt-3 overflow-hidden border-b border-line bg-page text-[13px] font-medium text-soft md:hidden"
         >
           <div className="flex" style={{ width: `calc(var(--player) + ${44 + 60 * stats.length}px)` }}>
@@ -203,9 +224,8 @@ export function Board({
 
       <div
         className={scrolls ? "max-md:scroll-x max-md:snap-x max-md:scroll-pl-[calc(var(--player)+44px)]" : ""}
-        onScroll={(e) => {
-          if (headings.current) headings.current.scrollLeft = e.currentTarget.scrollLeft;
-        }}
+        ref={body}
+        onScroll={onBodyScroll}
       >
         <table
           className={`w-full border-collapse text-left ${scrolls ? "max-md:w-[var(--table)] max-md:table-fixed md:mt-3" : "mt-3"}`}
@@ -282,7 +302,7 @@ export function Board({
                           href={r.href as never}
                           prefetch={false}
                           aria-label={name}
-                          className={`min-w-0 text-[15px] font-medium leading-tight after:absolute after:inset-0 max-[379px]:text-[14px] md:truncate md:text-[17px] md:leading-normal ${scrolls ? "max-md:after:w-[calc(100vw-2rem)]" : ""}`}
+                          className={`min-w-0 text-[15px] font-medium leading-tight after:absolute after:inset-0 max-[379px]:text-[14px] md:truncate md:text-[17px] md:leading-normal ${scrolls ? "max-md:after:w-[calc(100vw-2*var(--gutter))]" : ""}`}
                         >
                           <span className={position ? "lg:hidden" : "md:hidden"}>{!position ? name : isLine && r.team ? nickname(r.team) : initial(name).replace(" ", "\u00a0")}</span>
                           <span className={position ? "max-lg:hidden" : "max-md:hidden"}>{name}</span>

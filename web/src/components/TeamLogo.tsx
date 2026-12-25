@@ -16,7 +16,7 @@ export function TeamLogo({
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={`https://a.espncdn.com/i/teamlogos/nfl/500/${ESPN[abbr] ?? abbr.toLowerCase()}.png`}
+      src={`https://a.espncdn.com/i/teamlogos/nfl/500-dark/${ESPN[abbr] ?? abbr.toLowerCase()}.png`}
       alt={decorative ? "" : (TEAMS[abbr]?.name ?? abbr)}
       width={size}
       height={size}
