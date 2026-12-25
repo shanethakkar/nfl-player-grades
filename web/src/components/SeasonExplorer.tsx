@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 
 import type { PlayerSeason } from "@/lib/data/player";
 import { AVERAGE, gradeHex, ordinal, scalePercent } from "@/lib/grade";
-import { COMPONENTS, position as positionInfo } from "@/lib/positions";
+import { COMPONENTS, GAME_COLUMNS, position as positionInfo } from "@/lib/positions";
 import { shares } from "@/lib/scale";
 import { nickname } from "@/lib/teams";
 
+import { DataTable } from "./DataTable";
 import { Grade } from "./Grade";
 
 const CHART_HEIGHT = 200;
@@ -27,6 +28,9 @@ export function SeasonExplorer({ seasons, latestShown }: { seasons: PlayerSeason
   const s = seasons[picked];
   const info = positionInfo(s.position);
   const oldestFirst = seasons.map((x, i) => ({ ...x, i })).reverse();
+  const parts = shares(s.position);
+  // With a stat missing, the others carry more than their usual share.
+  const complete = parts.every(({ name }) => s.stats[name]);
   const y = (grade: number) => CHART_HEIGHT - 24 - (scalePercent(grade) / 100) * (CHART_HEIGHT - 48);
 
   return (
@@ -122,10 +126,10 @@ export function SeasonExplorer({ seasons, latestShown }: { seasons: PlayerSeason
             </>
           )}
           <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-4">
-            {info.box
+            {[...info.box, ...info.more]
               .filter((b) => s.box[b.key] != null)
               .map((b) => (
-                <div key={b.key}>
+                <div key={b.key} className={info.box.includes(b) ? "" : "advanced-only"}>
                   <dt className="text-[14px] text-soft">{b.label}</dt>
                   <dd className="text-[22px] font-semibold tabular-nums">{b.format(s.box[b.key]!)}</dd>
                 </div>
@@ -139,9 +143,9 @@ export function SeasonExplorer({ seasons, latestShown }: { seasons: PlayerSeason
             <span className="text-[14px] font-normal text-soft">{info.many} he beats</span>
           </h3>
           <ul>
-            {shares(s.position)
+            {parts
               .filter(({ name }) => s.stats[name])
-              .map(({ name }) => {
+              .map(({ name, share }) => {
                 const c = COMPONENTS[name];
                 const v = s.stats[name];
                 return (
@@ -154,8 +158,19 @@ export function SeasonExplorer({ seasons, latestShown }: { seasons: PlayerSeason
                         {c.label}
                         <span className="tabular-nums text-soft max-sm:hidden">{c.format(v.value)}</span>
                       </div>
+                      <div className="advanced-only flex justify-between gap-4 text-[15px] text-soft">
+                        <span>
+                          {[c.short !== c.label && c.short, complete && `${Math.round(share * 100)}% of grade`]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </span>
+                        {v.rank && <span className="shrink-0 max-sm:hidden">{`${ordinal(v.rank)} of ${v.of}`}</span>}
+                      </div>
                     </div>
-                    <span className="tabular-nums text-soft sm:hidden">{c.format(v.value)}</span>
+                    <span className="text-right tabular-nums text-soft sm:hidden">
+                      <span className="block">{c.format(v.value)}</span>
+                      {v.rank && <span className="advanced-only block text-[15px]">{`${ordinal(v.rank)} of ${v.of}`}</span>}
+                    </span>
                     <div className="flex items-center gap-3 max-sm:col-span-2">
                       <span className="relative h-2 grow overflow-hidden rounded-full bg-raised">
                         <span
@@ -174,6 +189,17 @@ export function SeasonExplorer({ seasons, latestShown }: { seasons: PlayerSeason
           </ul>
         </div>
       </div>
+
+      {s.games.length > 0 && (
+        <div className="advanced-only mt-14">
+          <h3 className="mb-4 text-[18px] font-semibold">{s.season} game by game</h3>
+          <DataTable
+            label={`${s.season} game by game`}
+            columns={["Week", "Opponent", ...GAME_COLUMNS[s.position]!].map((label, i) => ({ label, left: i === 1 }))}
+            rows={s.games.map((g) => ({ key: g.week, cells: [g.week, g.opponent, ...g.cells] }))}
+          />
+        </div>
+      )}
     </div>
   );
 }

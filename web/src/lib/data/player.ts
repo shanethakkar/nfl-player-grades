@@ -1,10 +1,11 @@
 import { memoizeForBuild } from "@/lib/build-memo";
 import { sql } from "@/lib/db";
-import { position } from "@/lib/positions";
+import { GAME_COLUMNS, position } from "@/lib/positions";
 import { direction } from "@/lib/scale";
 
 import { type StatValue, toStats } from "./board";
-import { toBox } from "./box";
+import { toBox, toMore } from "./box";
+import { type Game, getGames } from "./games";
 import { num, type Person, portraitFor, teamOf } from "./people";
 import { getDefaultView } from "./seasons";
 
@@ -28,7 +29,10 @@ export type PlayerSeason = {
   field: number;
   /** Seasons the rating rests on. */
   box: Record<string, number | null>;
-  stats: Record<string, StatValue & { beats: number }>;
+  /** `beats` is a percent of ranked players; `rank` is his place among `of` of them. */
+  stats: Record<string, StatValue & { beats: number; rank: number | null; of: number }>;
+  /** Offense only. Empty for everyone else. */
+  games: Omit<Game, "season">[];
 };
 
 export type PlayerProfile = Person & {
@@ -71,12 +75,16 @@ const peerScores = once(async () => {
   return new Map(rows.map((r) => [`${r.season} ${r.name}`, r.zs.map(Number)]));
 });
 
-/** Percent of ranked players this score beats. */
-function beats(peers: number[] | undefined, z: number, sign: 1 | -1): number {
-  if (!peers?.length) return 50;
+/** Percent of ranked players this score beats, and its rank among them if he is one. */
+function against(peers: number[] | undefined, z: number, sign: 1 | -1, ranked: boolean) {
+  if (!peers?.length) return { beats: 50, rank: null, of: 0 };
   const worse = peers.filter((p) => p * sign < z * sign).length;
   const same = peers.filter((p) => p === z).length;
-  return Math.round((100 * worse) / Math.max(1, peers.length - (same > 0 ? 1 : 0)));
+  return {
+    beats: Math.round((100 * worse) / Math.max(1, peers.length - (same > 0 ? 1 : 0))),
+    rank: ranked ? 1 + peers.length - worse - same : null,
+    of: peers.length,
+  };
 }
 
 const HAS_BOX = sql`
@@ -125,6 +133,11 @@ export const getPlayer = memoizeForBuild(async (slug: string): Promise<PlayerPro
   ]);
   if (rows.length === 0) return null;
 
+  // Two rows for a season he was graded at two positions: the first is his main one.
+  const positionOf = new Map(rows.toReversed().map((r) => [Number(r.season), r.position as string]));
+  const plays = [...positionOf.values()].some((x) => x in GAME_COLUMNS);
+  const games = plays && p.gsis_id ? await getGames(p.gsis_id, positionOf) : [];
+
   const seasons = rows.map((r): PlayerSeason => {
     const components: { name: string; raw: number | null; z: number | null }[] = r.components ?? [];
     const stats = toStats(r.position, components);
@@ -142,7 +155,11 @@ export const getPlayer = memoizeForBuild(async (slug: string): Promise<PlayerPro
       ratingRank: r.rating == null ? null : Number(r.better_ratings) + 1,
       ratingField: Number(r.rating_field),
       field: Number(r.field),
-      box: toBox(r.position, r.box),
+      box: { ...toBox(r.position, r.box), ...toMore(r.position, r.box) },
+      games:
+        positionOf.get(Number(r.season)) === r.position
+          ? games.filter((g) => g.season === Number(r.season)).map(({ week, opponent, cells }) => ({ week, opponent, cells }))
+          : [],
       stats: Object.fromEntries(
         components
           .filter((c) => c.name in stats)
@@ -150,7 +167,7 @@ export const getPlayer = memoizeForBuild(async (slug: string): Promise<PlayerPro
             c.name,
             {
               ...stats[c.name],
-              beats: beats(peers.get(`${r.season} ${c.name}`), Number(c.z), direction(r.position, c.name)),
+              ...against(peers.get(`${r.season} ${c.name}`), Number(c.z), direction(r.position, c.name), r.qualified),
             },
           ]),
       ),

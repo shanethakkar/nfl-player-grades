@@ -5,7 +5,7 @@ import { SelectNav } from "@/components/SelectNav";
 import { TeamTable } from "@/components/TeamTable";
 import { getDefaultView, getThroughWeek } from "@/lib/data/seasons";
 import { getTeamBoard, getTeamSeasons } from "@/lib/data/team";
-import { getBreakdowns } from "@/lib/data/team-why";
+import { getBreakdowns, getRates } from "@/lib/data/team-why";
 import { teamsHref, type View } from "@/lib/paths";
 import { progress } from "@/lib/season";
 
@@ -30,10 +30,11 @@ export async function TeamsPage({ view }: { view?: View }) {
   const by = shown === "overall" ? "rating" : "grade";
   const year = shown === "overall" ? latest : shown;
   if (!seasons.includes(year)) notFound();
-  const [rows, week, why] = await Promise.all([
+  const [rows, week, why, rates] = await Promise.all([
     getTeamBoard(year),
     getThroughWeek(year),
     by === "rating" ? getBreakdowns(year) : undefined,
+    getRates(year),
   ]);
   return (
     <main className="shell pt-6 sm:pt-10">
@@ -51,7 +52,7 @@ export async function TeamsPage({ view }: { view?: View }) {
           />
         </div>
       </div>
-      <TeamTable key={`${year}-${by}`} rows={rows} season={year} latest={latest} why={why} />
+      <TeamTable key={`${year}-${by}`} rows={rows} season={year} latest={latest} why={why} rates={rates} />
     </main>
   );
 }

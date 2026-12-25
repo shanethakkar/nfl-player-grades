@@ -1,6 +1,8 @@
 import { memoizeForBuild } from "@/lib/build-memo";
 import { sql } from "@/lib/db";
+import { signed } from "@/lib/signed";
 
+import { num } from "./people";
 import type { TeamRow } from "./team";
 
 /** Points better or worse than an average team, and the parts that add up to it. */
@@ -17,6 +19,8 @@ export type Breakdown = {
 
 export type TeamStat = {
   label: string;
+  /** Only in the advanced view. */
+  advanced?: boolean;
   offense: { value: string; rank: number };
   defense: { value: string; rank: number };
 };
@@ -148,9 +152,42 @@ const getTotals = memoizeForBuild(async (season: number) => {
   return { offense, defense };
 });
 
+/** What a team's offense and defense averaged, by expected points and success. `st` is points a game. */
+export type Rates = {
+  offense: { epa: number; success: number; pass: number; run: number };
+  defense: { epa: number; success: number; pass: number; run: number };
+  st: number | null;
+};
+
+/** On the plays that count in team grades, but not adjusted for opponents. */
+export const getRates = memoizeForBuild(async (season: number): Promise<Record<number, Rates>> => {
+  const averages = sql`
+    avg(epa)::float AS epa, avg(success::int)::float AS success,
+    avg(epa) FILTER (WHERE qb_dropback)::float AS pass, avg(epa) FILTER (WHERE NOT qb_dropback)::float AS run
+  `;
+  const plays = sql`
+    season = ${season} AND season_type = 'REG' AND play_type IN ('pass', 'run') AND down IS NOT NULL AND epa IS NOT NULL
+  `;
+  const [offense, defense, kicks] = await Promise.all([
+    sql`SELECT team_id, ${averages} FROM plays JOIN team_aliases ON alias = posteam WHERE ${plays} GROUP BY 1`,
+    sql`SELECT team_id, ${averages} FROM plays JOIN team_aliases ON alias = defteam WHERE ${plays} GROUP BY 1`,
+    sql`SELECT team_id, st_epa FROM team_grades WHERE season = ${season}`,
+  ]);
+  const side = (rows: typeof offense, id: number) => {
+    const r = rows.find((x) => Number(x.team_id) === id)!;
+    return { epa: Number(r.epa), success: Number(r.success), pass: Number(r.pass), run: Number(r.run) };
+  };
+  return Object.fromEntries(
+    kicks.map((k) => {
+      const id = Number(k.team_id);
+      return [id, { offense: side(offense, id), defense: side(defense, id), st: num(k.st_epa) }];
+    }),
+  );
+});
+
 /** The numbers fans already know, each ranked with 1 as the best in the league. */
 export async function getTeamStats(teamId: number, season: number, board: TeamRow[]): Promise<TeamStat[]> {
-  const { offense, defense } = await getTotals(season);
+  const [{ offense, defense }, rates] = await Promise.all([getTotals(season), getRates(season)]);
   const played = board.filter((t) => t.games > 0 && offense[t.id] && defense[t.id]);
   if (!played.some((t) => t.id === teamId)) return [];
 
@@ -159,6 +196,15 @@ export async function getTeamStats(teamId: number, season: number, board: TeamRo
     const mine = values.find((x) => x.id === teamId)!.v;
     const better = values.filter((x) => (best === "high" ? x.v > mine + 1e-9 : x.v < mine - 1e-9));
     return { value: mine.toFixed(digits), rank: 1 + better.length };
+  };
+  const advanced = (label: string, key: "epa" | "success" | "pass" | "run"): TeamStat => {
+    const show = (v: number) => (key === "success" ? `${(v * 100).toFixed(1)}%` : signed(v, 2));
+    return {
+      label,
+      advanced: true,
+      offense: { ...ranked((t) => rates[t.id].offense[key], "high"), value: show(rates[teamId].offense[key]) },
+      defense: { ...ranked((t) => rates[t.id].defense[key], "low"), value: show(rates[teamId].defense[key]) },
+    };
   };
   const perPlay = (all: Sides) => (t: TeamRow) => all[t.id].yards / all[t.id].plays;
   const perGame = (all: Sides) => (t: TeamRow) => all[t.id].turnovers / t.games;
@@ -181,5 +227,9 @@ export async function getTeamStats(teamId: number, season: number, board: TeamRo
       offense: { ...ranked(perGame(offense), "low"), value: total(offense) },
       defense: { ...ranked(perGame(defense), "high"), value: total(defense) },
     },
+    advanced("EPA per play", "epa"),
+    advanced("EPA per dropback", "pass"),
+    advanced("EPA per run", "run"),
+    advanced("Success rate", "success"),
   ];
 }

@@ -6,6 +6,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { BoardRow, RankBy } from "@/lib/data/board";
 import { COMPONENTS, position as positionInfo } from "@/lib/positions";
+import { getDetail, setDetail, type Detail, useDetail } from "@/lib/detail";
 import { gradeHex } from "@/lib/grade";
 import { initial } from "@/lib/names";
 import { shares } from "@/lib/scale";
@@ -59,12 +60,6 @@ function statColumns(position: string, advanced: boolean): Column[] {
   });
 }
 
-/** `list` is for phones: who is good, without the numbers. Wider screens show `stats` for it. */
-type View = "list" | "stats" | "advanced";
-
-/** Kept while moving between positions, until the page is reloaded. */
-let lastView: View = "list";
-
 /** The leaderboard. `position` null is the list across all positions. */
 export function Board({
   rows,
@@ -79,7 +74,8 @@ export function Board({
 }) {
   const isLine = position === "OL";
   const overall = by === "rating";
-  const [view, setView] = useState<View>(lastView);
+  // `list` is for phones: who is good, without the numbers. Wider screens show `stats` for it.
+  const view = useDetail({ lists: position !== null });
   const advanced = view === "advanced";
   // On phones, the list across all positions has no stats to switch to.
   const plain = !position || view === "list";
@@ -117,16 +113,8 @@ export function Board({
 
   useLayoutEffect(() => {
     const url = readUrl();
-    const picked = url.get("view");
-    // An address that names a view wins. Otherwise keep the one from the last position.
-    const opened = picked === "stats" || picked === "advanced" ? picked : lastView;
-    if (position) {
-      lastView = opened;
-      setView(opened);
-      writeUrl({ view: opened === "list" ? null : opened });
-    }
     const key = url.get("sort");
-    const known = key === by || (position && statColumns(position, opened === "advanced").some((c) => c.key === key));
+    const known = key === by || (position && statColumns(position, getDetail() === "advanced").some((c) => c.key === key));
     if (key && known) setSort({ key, asc: url.get("order") === "asc" });
     if (url.get("limited") === "show") setShowAll(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
@@ -136,10 +124,8 @@ export function Board({
     setSort({ key, asc });
     writeUrl({ sort: key === by && !asc ? null : key, order: asc ? "asc" : null });
   };
-  const show = (v: View) => {
-    lastView = v;
-    setView(v);
-    writeUrl({ view: v === "list" ? null : v });
+  const show = (v: Detail) => {
+    setDetail(v);
     // The list has no headings to sort by, and the two sets of stats don't overlap.
     if (v !== view && !(view === "list" && v === "stats") && sort.key !== by) changeSort(by, false);
   };
@@ -232,7 +218,7 @@ export function Board({
     </th>
   );
 
-  const viewButton = (v: View, label: string, on: boolean, className: string) => (
+  const viewButton = (v: Detail, label: string, on: boolean, className: string) => (
     <button type="button" aria-pressed={on} onClick={() => show(v)} className={`control whitespace-nowrap max-[349px]:px-4 ${className}`}>
       {label}
     </button>

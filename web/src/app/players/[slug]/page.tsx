@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { DetailToggle } from "@/components/DetailToggle";
 import { Grade, RangeBar } from "@/components/Grade";
 import { MoreLink } from "@/components/MoreLink";
 import { Portrait } from "@/components/Portrait";
 import { SeasonExplorer } from "@/components/SeasonExplorer";
+import { SeasonTable } from "@/components/SeasonTable";
 import { getBoard } from "@/lib/data/board";
 import { getPlayer, getPlayerSlugs, type PlayerProfile } from "@/lib/data/player";
 import { getDefaultView, getSeasons } from "@/lib/data/seasons";
@@ -89,15 +91,18 @@ export default async function PlayerPage({ params }: Props) {
 
   return (
     <main className="shell pt-4 sm:pt-8">
-      <section className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-8">
-          <Portrait
-            portrait={player.portrait}
-            team={player.team}
-            eager
-            logoSize={96}
-            className="h-36 w-36 rounded-3xl sm:h-52 sm:w-52"
-          />
+      <section className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-8 lg:self-start">
+          <div className="flex items-start justify-between gap-3">
+            <Portrait
+              portrait={player.portrait}
+              team={player.team}
+              eager
+              logoSize={96}
+              className="h-36 w-36 rounded-3xl max-[359px]:h-28 max-[359px]:w-28 sm:h-52 sm:w-52"
+            />
+            <DetailToggle className="sm:hidden" />
+          </div>
           <div className="min-w-0">
             <h1 className="h1">{player.name}</h1>
             <p className="mt-3 text-[18px]">
@@ -119,6 +124,7 @@ export default async function PlayerPage({ params }: Props) {
                 <li key={f}>{f}</li>
               ))}
             </ul>
+            <DetailToggle className="mt-5 max-sm:hidden" />
           </div>
         </div>
 
@@ -150,6 +156,11 @@ export default async function PlayerPage({ params }: Props) {
                 <Grade value={other.value} className="text-[28px]" />
               </div>
             )}
+            {other && other === overall && (
+              <div className="advanced-only mb-6 mt-5">
+                <RangeBar rating={now.rating!} low={now.low!} high={now.high!} thick />
+              </div>
+            )}
           </div>
         ) : (
           <p className="text-soft">Not enough recent snaps for a grade</p>
@@ -159,6 +170,7 @@ export default async function PlayerPage({ params }: Props) {
       <section className="mt-16 sm:mt-24">
         <h2 className="h2 mb-7">{player.seasons.length > 1 ? "Season by season" : `${now.season} season`}</h2>
         <SeasonExplorer seasons={player.seasons} latestShown={lead === season} />
+        {player.seasons.length > 1 && <SeasonTable seasons={player.seasons} />}
       </section>
 
       {near.length > 1 && (

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Breakdown } from "@/components/Breakdown";
+import { DataTable } from "@/components/DataTable";
+import { DetailToggle } from "@/components/DetailToggle";
 import { Field } from "@/components/Field";
 import { Grade, RangeBar } from "@/components/Grade";
 import { Roster } from "@/components/Roster";
@@ -12,11 +14,12 @@ import { record } from "@/lib/record";
 import { getLineup } from "@/lib/data/lineup";
 import { getDefaultView, getThroughWeek } from "@/lib/data/seasons";
 import { getRoster, getTeamBoard, getTeams, getTeamSeasons, getUnits } from "@/lib/data/team";
-import { getBreakdowns, getTeamStats, type TeamStat } from "@/lib/data/team-why";
+import { getBreakdowns, getRates, getTeamStats, type TeamStat } from "@/lib/data/team-why";
 import { ordinal } from "@/lib/grade";
 import { boardHref, teamHref } from "@/lib/paths";
 import { position } from "@/lib/positions";
 import { progress } from "@/lib/season";
+import { signed } from "@/lib/signed";
 
 export async function teamMetadata(abbr: string, season?: number): Promise<Metadata> {
   const team = (await getTeams()).find((t) => t.abbr === abbr);
@@ -50,6 +53,12 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
     getTeamStats(team.id, year, board),
   ]);
   const why = breakdowns?.[team.id];
+  const history = await Promise.all(
+    seasons.map(async (y) => {
+      const [then, rates] = await Promise.all([getTeamBoard(y), getRates(y)]);
+      return { year: y, team: then.find((t) => t.id === team.id)!, rates: rates[team.id] };
+    }),
+  );
   // The big number is the one the lists open on.
   const byOverall = current && view === "overall";
   const phases = [
@@ -65,9 +74,9 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
     <main className="shell pt-4 sm:pt-8">
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-6">
         <div className="flex items-center gap-4 sm:gap-7">
-          <TeamLogo abbr={team.abbr} size={92} />
+          <TeamLogo abbr={team.abbr} size={92} className="max-[359px]:!h-16 max-[359px]:!w-16" />
           <div>
-            <h1 className="h1">{team.name}</h1>
+            <h1 className="h1 max-[359px]:text-[29px]">{team.name}</h1>
             <p className="mt-2 text-[18px] text-soft">
               {record(team)}, {team.conference} {team.division}
             </p>
@@ -84,6 +93,7 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
             value={teamHref(abbr, year, latest)}
             options={seasons.map((y) => ({ value: teamHref(abbr, y, latest), label: String(y) }))}
           />
+          <DetailToggle />
         </div>
       </div>
 
@@ -135,6 +145,11 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
               <Grade value={team[byOverall ? "grade" : "rating"]} className="text-[28px]" />
             </div>
           )}
+          {current && !byOverall && (
+            <div className="advanced-only mb-6 mt-5">
+              <RangeBar rating={team.rating} low={team.low} high={team.high} thick />
+            </div>
+          )}
         </div>
 
         <div className="space-y-12">
@@ -168,6 +183,39 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
         </ul>
       </section>
 
+      <section className="advanced-only mt-16 sm:mt-24">
+        <h2 className="h2 mb-7">Every season</h2>
+        <DataTable
+          label="Every season"
+          columns={[
+            "Season", "Record", "Grade", "Offense", "Defense", "Special teams",
+            "Off. EPA / play", "Off. success", "Def. EPA / play", "Def. success", "ST EPA / game",
+          ].map((label) => ({ label }))}
+          rows={history.map(({ year: y, team: t, rates: r }) => ({
+            key: y,
+            cells: [
+              <Link
+                key="season"
+                href={teamHref(abbr, y, latest)}
+                aria-current={y === year ? "page" : undefined}
+                className="underline decoration-white/30 underline-offset-4 hover:decoration-white"
+              >
+                {y}
+              </Link>,
+              record(t),
+              ...[t.grade, t.offense, t.defense, t.specialTeams].map((g, i) => (
+                <Grade key={i} value={g} className="text-[18px]" />
+              )),
+              signed(r.offense.epa, 2),
+              `${(r.offense.success * 100).toFixed(1)}%`,
+              signed(r.defense.epa, 2),
+              `${(r.defense.success * 100).toFixed(1)}%`,
+              r.st == null ? "–" : signed(r.st, 1),
+            ],
+          }))}
+        />
+      </section>
+
       <section className="mt-16 sm:mt-24">
         <h2 className="h2 mb-7">Roster</h2>
         <Roster rows={roster} />
@@ -193,13 +241,13 @@ function StatTable({ stats }: { stats: TeamStat[] }) {
       </thead>
       <tbody>
         {stats.map((s) => (
-          <tr key={s.label} className="border-b border-line">
+          <tr key={s.label} className={`border-b border-line ${s.advanced ? "advanced-only" : ""}`}>
             <th scope="row" className="py-3 pl-0 pr-3 font-normal">
               {s.label}
             </th>
             {[s.offense, s.defense].map((v, i) => (
               <td key={i} className="px-0 py-3 tabular-nums">
-                <span className="inline-block min-w-12 text-[18px] font-semibold">{v.value}</span>{" "}
+                <span className="inline-block min-w-[58px] text-[18px] font-semibold max-[349px]:min-w-0 max-[349px]:text-[16px]">{v.value}</span>{" "}
                 <span className="text-[14px] text-soft">{ordinal(v.rank)}</span>
               </td>
             ))}

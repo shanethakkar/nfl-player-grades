@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { DETAIL_SCRIPT } from "@/lib/detail-script";
 import "@/styles/globals.css";
 
 const archivo = localFont({
@@ -28,8 +29,9 @@ export const viewport: Viewport = { themeColor: "#0a0a0a" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={archivo.variable}>
+    <html lang="en" className={archivo.variable} suppressHydrationWarning>
       <body className="flex min-h-dvh flex-col bg-page font-sans text-ink antialiased">
+        <script dangerouslySetInnerHTML={{ __html: DETAIL_SCRIPT }} />
         <a href="#content" className="control sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:h-11 focus:px-5">
           Skip to content
         </a>

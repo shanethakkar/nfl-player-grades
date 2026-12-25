@@ -113,6 +113,11 @@
   animation-delay: calc(var(--i, 0) * 45ms);
 }
 
+/* See lib/detail.ts. */
+html:not([data-view="advanced"]) .advanced-only {
+  display: none !important;
+}
+
 dialog {
   overscroll-behavior: contain;
 }

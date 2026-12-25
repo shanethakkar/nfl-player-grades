@@ -4,6 +4,8 @@
  * Weights are not here; they are generated into `weights.ts`.
  */
 
+import { signed } from "./signed";
+
 export type PositionKey =
   | "QB" | "RB" | "WR" | "TE" | "OL"
   | "EDGE" | "iDL" | "LB" | "CB" | "S"
@@ -11,13 +13,12 @@ export type PositionKey =
 
 type Format = (v: number) => string;
 
-const int: Format = (v) => Math.round(v).toLocaleString("en-US");
+const int: Format = (v) => Math.round(v).toLocaleString("en-US").replace("-", "−");
 const one: Format = (v) => v.toFixed(1);
 const two: Format = (v) => v.toFixed(2).replace("-", "−");
 const half: Format = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 const pct = (d: number): Format => (v) => `${(v * 100).toFixed(d)}%`;
-const signed = (d: number): Format => (v) =>
-  `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}`;
+const plusMinus = (d: number): Format => (v) => signed(v, d);
 
 /** A familiar box-score stat. */
 export type BoxStat = {
@@ -57,6 +58,24 @@ const SECONDARY: BoxStat[] = [
   { key: "tackles", label: "Tackles", short: "Tkl", format: int },
 ];
 
+const GAMES: BoxStat = { key: "games", label: "Games", format: int };
+const FORCED: BoxStat = { key: "forced_fumbles", label: "Forced fumbles", format: int };
+const SOLO: BoxStat = { key: "solo", label: "Solo tackles", format: int };
+const MORE_RECEIVING: BoxStat[] = [
+  GAMES,
+  { key: "targets", label: "Targets", format: int },
+  { key: "per_catch", label: "Per catch", format: one },
+  { key: "per_game", label: "Per game", format: one },
+];
+
+/** The numbers in a game log, in order. Defenders have no public game-by-game data. */
+export const GAME_COLUMNS: Partial<Record<string, string[]>> = {
+  QB: ["Comp./att.", "Yards", "TD", "INT", "Sacked", "Rush yds", "Rush TD", "EPA / play", "Success"],
+  RB: ["Carries", "Rush yds", "Targets", "Catches", "Rec. yds", "TD", "EPA / run", "Success"],
+  WR: ["Targets", "Catches", "Yards", "TD", "Avg. depth", "EPA / target", "Success"],
+  TE: ["Targets", "Catches", "Yards", "TD", "Avg. depth", "EPA / target", "Success"],
+};
+
 export type PositionInfo = {
   key: PositionKey;
   /** URL segment and tab label. */
@@ -65,26 +84,28 @@ export type PositionInfo = {
   many: string;
   side: "Offense" | "Defense" | "Special teams";
   box: BoxStat[];
+  /** More of the same, for the advanced view of a player. */
+  more: BoxStat[];
   /** What a player needs this season to be ranked. */
   minimum: string;
 };
 
 export const POSITIONS: PositionInfo[] = [
-  { key: "QB", tab: "QB", one: "quarterback", many: "Quarterbacks", side: "Offense", box: PASSING, minimum: "200 dropbacks" },
-  { key: "RB", tab: "RB", one: "running back", many: "Running backs", side: "Offense", box: RUSHING, minimum: "120 touches" },
-  { key: "WR", tab: "WR", one: "wide receiver", many: "Wide receivers", side: "Offense", box: RECEIVING, minimum: "50 targets" },
-  { key: "TE", tab: "TE", one: "tight end", many: "Tight ends", side: "Offense", box: RECEIVING, minimum: "40 targets" },
+  { key: "QB", tab: "QB", one: "quarterback", many: "Quarterbacks", side: "Offense", box: PASSING, more: [GAMES, { key: "attempts", label: "Attempts", format: int }, { key: "per_attempt", label: "Per attempt", format: one }, { key: "sacked", label: "Sacked", format: int }, { key: "rush_yards", label: "Rush yds", format: int }, { key: "rush_tds", label: "Rush TD", format: int }], minimum: "200 dropbacks" },
+  { key: "RB", tab: "RB", one: "running back", many: "Running backs", side: "Offense", box: RUSHING, more: [GAMES, { key: "carries", label: "Carries", format: int }, { key: "targets", label: "Targets", format: int }, { key: "receptions", label: "Catches", format: int }], minimum: "120 touches" },
+  { key: "WR", tab: "WR", one: "wide receiver", many: "Wide receivers", side: "Offense", box: RECEIVING, more: MORE_RECEIVING, minimum: "50 targets" },
+  { key: "TE", tab: "TE", one: "tight end", many: "Tight ends", side: "Offense", box: RECEIVING, more: MORE_RECEIVING, minimum: "40 targets" },
   {
-    key: "OL", tab: "OL", one: "offensive line", many: "Offensive lines", side: "Offense", minimum: "a full team season",
+    key: "OL", tab: "OL", one: "offensive line", many: "Offensive lines", side: "Offense", more: [], minimum: "a full team season",
     box: [
       { key: "sacks_allowed", label: "Sacks allowed", format: int },
       { key: "ypc", label: "Team per carry", short: "Per carry", format: one },
     ],
   },
-  { key: "EDGE", tab: "EDGE", one: "edge rusher", many: "Edge rushers", side: "Defense", box: FRONT, minimum: "400 snaps" },
-  { key: "iDL", tab: "IDL", one: "interior lineman", many: "Interior linemen", side: "Defense", box: FRONT, minimum: "400 snaps" },
+  { key: "EDGE", tab: "EDGE", one: "edge rusher", many: "Edge rushers", side: "Defense", box: FRONT, more: [GAMES, SOLO, FORCED], minimum: "400 snaps" },
+  { key: "iDL", tab: "IDL", one: "interior lineman", many: "Interior linemen", side: "Defense", box: FRONT, more: [GAMES, SOLO, FORCED], minimum: "400 snaps" },
   {
-    key: "LB", tab: "LB", one: "linebacker", many: "Linebackers", side: "Defense", minimum: "600 snaps",
+    key: "LB", tab: "LB", one: "linebacker", many: "Linebackers", side: "Defense", more: [GAMES, SOLO, { key: "interceptions", label: "INT", format: int }, FORCED], minimum: "600 snaps",
     box: [
       { key: "tackles", label: "Tackles", short: "Tkl", format: int },
       { key: "tfl", label: "TFL", format: half },
@@ -92,10 +113,10 @@ export const POSITIONS: PositionInfo[] = [
       { key: "pass_defended", label: "Passes def.", short: "PD", format: int },
     ],
   },
-  { key: "CB", tab: "CB", one: "cornerback", many: "Cornerbacks", side: "Defense", box: SECONDARY, minimum: "30 targets" },
-  { key: "S", tab: "S", one: "safety", many: "Safeties", side: "Defense", box: SECONDARY, minimum: "400 snaps" },
+  { key: "CB", tab: "CB", one: "cornerback", many: "Cornerbacks", side: "Defense", box: SECONDARY, more: [GAMES, SOLO, FORCED], minimum: "30 targets" },
+  { key: "S", tab: "S", one: "safety", many: "Safeties", side: "Defense", box: SECONDARY, more: [GAMES, SOLO, FORCED], minimum: "400 snaps" },
   {
-    key: "K", tab: "K", one: "kicker", many: "Kickers", side: "Special teams", minimum: "20 field goal tries",
+    key: "K", tab: "K", one: "kicker", many: "Kickers", side: "Special teams", more: [GAMES, { key: "fg_made_50", label: "Made from 50+", format: int }, { key: "extra_points", label: "Extra points", format: pct(0) }], minimum: "20 field goal tries",
     box: [
       { key: "fg_made", label: "FG made", format: int },
       { key: "fg_att", label: "Tried", format: int },
@@ -103,7 +124,7 @@ export const POSITIONS: PositionInfo[] = [
     ],
   },
   {
-    key: "P", tab: "P", one: "punter", many: "Punters", side: "Special teams", minimum: "40 punts",
+    key: "P", tab: "P", one: "punter", many: "Punters", side: "Special teams", more: [{ key: "gross", label: "Gross avg.", format: one }, { key: "touchbacks", label: "Touchbacks", format: int }], minimum: "40 punts",
     box: [
       { key: "punts", label: "Punts", format: int },
       { key: "net", label: "Net avg.", format: one },
@@ -135,27 +156,27 @@ const COVERAGE =
   "Yards given up in coverage per snap, with 20 added for a touchdown and 45 taken off for an interception. Lower is better.";
 
 export const COMPONENTS: Record<string, Component> = {
-  qb_epa_per_play: { label: "Value per play", short: "EPA / play", format: signed(2), about: "Expected points added per play, counting passes, sacks, scrambles and designed runs. Adjusted for the defenses he faced." },
-  qb_cpoe: { label: "Accuracy", short: "CPOE", format: signed(1), about: "Completion percentage compared with what's expected from the same throws." },
+  qb_epa_per_play: { label: "Value per play", short: "EPA / play", format: plusMinus(2), about: "Expected points added per play, counting passes, sacks, scrambles and designed runs. Adjusted for the defenses he faced." },
+  qb_cpoe: { label: "Accuracy", short: "CPOE", format: plusMinus(1), about: "Completion percentage compared with what's expected from the same throws." },
   qb_success_rate: { label: "Consistency", short: "Success", format: pct(1), about: "Share of dropbacks that left his team better off than before the snap." },
 
-  rb_ryoe_per_attempt: { label: "Yards over expected", short: "RYOE", format: signed(2), about: "Rushing yards per carry beyond what the blocking and defenders in front of him allowed." },
-  rb_rush_epa_per_attempt: { label: "Value per run", short: "EPA / run", format: signed(2), about: RUSH_VALUE },
+  rb_ryoe_per_attempt: { label: "Yards over expected", short: "RYOE", format: plusMinus(2), about: "Rushing yards per carry beyond what the blocking and defenders in front of him allowed." },
+  rb_rush_epa_per_attempt: { label: "Value per run", short: "EPA / run", format: plusMinus(2), about: RUSH_VALUE },
   rb_rush_success_rate: { label: "Consistency", short: "Success", format: pct(1), about: "Share of runs that left his team better off than before the snap." },
-  rb_yac_over_expected_per_rec: { label: "Yards after the catch", short: "YAC +/−", format: signed(1), about: "Yards gained after each catch compared with what's expected." },
+  rb_yac_over_expected_per_rec: { label: "Yards after the catch", short: "YAC +/−", format: plusMinus(1), about: "Yards gained after each catch compared with what's expected." },
   rb_yards_after_contact_per_carry: { label: "Yards after contact", short: "After contact", format: one, about: "Yards gained per carry once a defender got to him." },
-  rb_rec_epa_per_target: { label: "Value per target", short: "EPA / target", format: signed(2), about: "Expected points added when he's thrown to." },
+  rb_rec_epa_per_target: { label: "Value per target", short: "EPA / target", format: plusMinus(2), about: "Expected points added when he's thrown to." },
   rb_fumble_rate: { label: "Fumbles", short: "Fumbles", format: pct(1), about: "Fumbles per touch. Lower is better." },
 
   wr_target_earn_rate: { label: "Earning targets", short: "Target share", format: pct(1), about: "Share of his team's passes thrown his way in games he played." },
   wr_success_rate_per_target: { label: "Consistency", short: "Success", format: pct(1), about: "Share of his targets that left the offense better off, adjusted for the defense." },
-  wr_rec_epa_per_target: { label: "Value per target", short: "EPA / target", format: signed(2), about: "Expected points added when he's thrown to, adjusted for the defense." },
-  wr_yac_over_expected_per_rec: { label: "Yards after the catch", short: "YAC +/−", format: signed(1), about: "Yards gained after each catch compared with what's expected." },
+  wr_rec_epa_per_target: { label: "Value per target", short: "EPA / target", format: plusMinus(2), about: "Expected points added when he's thrown to, adjusted for the defense." },
+  wr_yac_over_expected_per_rec: { label: "Yards after the catch", short: "YAC +/−", format: plusMinus(1), about: "Yards gained after each catch compared with what's expected." },
   wr_separation: { label: "Getting open", short: "Separation", phone: "Sep.", format: one, about: "Average yards to the nearest defender when the ball arrives." },
 
   te_target_earn_rate: { label: "Earning targets", short: "Target share", format: pct(1), about: "Share of his team's passes thrown his way in games he played." },
-  te_rec_epa_per_target: { label: "Value per target", short: "EPA / target", format: signed(2), about: "Expected points added when he's thrown to, adjusted for the defense." },
-  te_yac_over_expected_per_rec: { label: "Yards after the catch", short: "YAC +/−", format: signed(1), about: "Yards gained after each catch compared with what's expected." },
+  te_rec_epa_per_target: { label: "Value per target", short: "EPA / target", format: plusMinus(2), about: "Expected points added when he's thrown to, adjusted for the defense." },
+  te_yac_over_expected_per_rec: { label: "Yards after the catch", short: "YAC +/−", format: plusMinus(1), about: "Yards gained after each catch compared with what's expected." },
   te_success_rate_per_target: { label: "Consistency", short: "Success", format: pct(1), about: "Share of his targets that left the offense better off, adjusted for the defense." },
   te_separation: { label: "Getting open", short: "Separation", phone: "Sep.", format: one, about: "Average yards to the nearest defender when the ball arrives." },
   te_drop_rate: { label: "Drops", short: "Drops", format: pct(1), about: "Share of catchable passes he dropped. Lower is better." },
@@ -197,7 +218,7 @@ export const COMPONENTS: Record<string, Component> = {
   lb_pressure_rate: { label: "Pass rush", short: "Pressure", format: pct(1), about: "Pressures on the quarterback per snap." },
   lb_passes_defended_per_snap: { label: "Plays on the ball", short: "PD rate", format: pct(1), about: "Passes broken up or intercepted per snap." },
 
-  k_fg_over_expected_per_att: { label: "Kicks made over expected", short: "Over expected", format: signed(2), about: "Kicks made compared with what an average kicker makes from the same distances, per kick." },
+  k_fg_over_expected_per_att: { label: "Kicks made over expected", short: "Over expected", format: plusMinus(2), about: "Kicks made compared with what an average kicker makes from the same distances, per kick." },
 
   p_net_avg: { label: "Net yards", short: "Net avg.", format: one, about: "Yards per punt after subtracting the return, and 20 for a touchback." },
   p_inside_20_rate: { label: "Pinning opponents", short: "Inside 20", format: pct(1), about: "Share of punts that left the other team inside its own 20." },
