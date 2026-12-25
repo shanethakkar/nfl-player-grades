@@ -2,13 +2,14 @@
 
 import { ArrowDown, ArrowUp } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 import type { TeamRow } from "@/lib/data/team";
 import type { Breakdown } from "@/lib/data/team-why";
 import { teamHref } from "@/lib/paths";
 import { record } from "@/lib/record";
 import { nickname } from "@/lib/teams";
+import { readUrl, writeUrl } from "@/lib/url-state";
 
 import { pointsHex, signed } from "./Breakdown";
 import { Grade } from "./Grade";
@@ -25,6 +26,7 @@ const PHASES: Column[] = [
 // Phones keep the grades and leave these two to wider screens.
 const RECORD: Column = { key: "wins", label: "Record", short: "Record" };
 const POINT_DIFF: Column = { key: "pointDiff", label: "Point diff.", short: "Diff." };
+type Conference = "All" | "AFC" | "NFC";
 const WIDE_ONLY = new Set<Key>(["wins", "pointDiff"]);
 
 /**
@@ -46,8 +48,25 @@ export function TeamTable({
     ? { key: "rating", label: "Overall", short: "Ovr" }
     : { key: "grade", label: `${season} grade`, short: "Grade" };
   const columns: Column[] = [lead, ...PHASES, RECORD, ...(why ? [] : [POINT_DIFF])];
-  const [conference, setConference] = useState<"All" | "AFC" | "NFC">("All");
+  const [conference, setConference] = useState<Conference>("All");
   const [sort, setSort] = useState<{ key: Key; asc: boolean }>({ key: lead.key, asc: false });
+  useLayoutEffect(() => {
+    const url = readUrl();
+    const picked = url.get("conference");
+    if (picked === "AFC" || picked === "NFC") setConference(picked);
+    const column = columns.find((c) => c.key === url.get("sort"));
+    if (column) setSort({ key: column.key, asc: url.get("order") === "asc" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+  }, []);
+  const filterBy = (c: Conference) => {
+    setConference(c);
+    writeUrl({ conference: c === "All" ? null : c });
+  };
+  const sortBy = (key: Key) => {
+    const asc = sort.key === key && !sort.asc;
+    setSort({ key, asc });
+    writeUrl({ sort: key === lead.key && !asc ? null : key, order: asc ? "asc" : null });
+  };
 
   const value = (t: TeamRow, key: Key): number => {
     if (key === "wins") return (t.wins + t.ties / 2) / Math.max(1, t.games);
@@ -99,7 +118,7 @@ export function TeamTable({
         <button
           type="button"
           aria-label={c.label.startsWith(c.short) ? c.label : `${c.short}, ${c.label}`}
-          onClick={() => setSort((s) => ({ key: c.key, asc: s.key === c.key && !s.asc }))}
+          onClick={() => sortBy(c.key)}
           className={`inline-flex h-11 w-full items-center justify-end gap-0.5 whitespace-nowrap transition-colors hover:text-ink md:gap-1 ${on ? "text-ink" : ""}`}
         >
           {on && <Arrow size={14} aria-hidden className="shrink-0" />}
@@ -118,7 +137,7 @@ export function TeamTable({
             key={c}
             type="button"
             aria-pressed={conference === c}
-            onClick={() => setConference(c)}
+            onClick={() => filterBy(c)}
             className="control"
           >
             {c}

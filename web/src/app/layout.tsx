@@ -14,7 +14,7 @@ const archivo = localFont({
 });
 
 const DESCRIPTION =
-  "How good is every NFL player? An overall grade for each, built from public play-by-play data and updated every week of the season.";
+  "How good is every NFL player? Grades for every position, built from public play-by-play data and updated every week of the season.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://nfl-grades.shanethakkar.com"),
@@ -30,8 +30,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={archivo.variable}>
       <body className="flex min-h-dvh flex-col bg-page font-sans text-ink antialiased">
+        <a href="#content" className="control sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:h-11 focus:px-5">
+          Skip to content
+        </a>
         <SiteHeader />
-        <div className="grow">{children}</div>
+        <div id="content" tabIndex={-1} className="grow outline-none">
+          {children}
+        </div>
         <SiteFooter />
         <Analytics />
       </body>

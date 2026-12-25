@@ -1,8 +1,6 @@
 import { TEAMS } from "@/lib/teams";
 
-// The data calls the Rams "LA"; ESPN's image host calls them "lar".
-const ESPN: Record<string, string> = { LA: "lar" };
-
+/** Logos in public/teams are 192px wide, twice the largest size they're shown at. */
 export function TeamLogo({
   abbr,
   size = 24,
@@ -16,7 +14,7 @@ export function TeamLogo({
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={`https://a.espncdn.com/i/teamlogos/nfl/500-dark/${ESPN[abbr] ?? abbr.toLowerCase()}.png`}
+      src={`/teams/${abbr}.webp`}
       alt={decorative ? "" : (TEAMS[abbr]?.name ?? abbr)}
       width={size}
       height={size}

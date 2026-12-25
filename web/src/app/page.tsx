@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { BestByPosition } from "@/components/BestByPosition";
 import { Grade } from "@/components/Grade";
 import { MoreLink } from "@/components/MoreLink";
 import { Portrait } from "@/components/Portrait";
@@ -9,7 +10,7 @@ import { getLeaders, getMovers, type Mover } from "@/lib/data/home";
 import { getDefaultView, getSeasons } from "@/lib/data/seasons";
 import { getTeamBoard } from "@/lib/data/team";
 import { fmtGrade } from "@/lib/grade";
-import { boardHref, teamHref } from "@/lib/paths";
+import { teamHref } from "@/lib/paths";
 import { position } from "@/lib/positions";
 import { record } from "@/lib/record";
 import { initial, lastName } from "@/lib/names";
@@ -19,7 +20,7 @@ export default async function HomePage() {
   const [[season], view] = await Promise.all([getSeasons(), getDefaultView()]);
   const by = view === "overall" ? "rating" : "grade";
   const [leaders, movers, teams] = await Promise.all([
-    getLeaders(season, 5, by),
+    getLeaders(season, 10, by),
     getMovers(season, 5),
     getTeamBoard(season).then((rows) => rows.toSorted((a, b) => b[by] - a[by])),
   ]);
@@ -63,46 +64,20 @@ export default async function HomePage() {
       </section>
 
       <section className="mt-24 sm:mt-32">
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <h2 className="h2">{view === "overall" ? "Best overall at each position" : `Best at each position in ${season}`}</h2>
-          <MoreLink href="/players">Top 100 players</MoreLink>
-        </div>
-        <ul className="mt-10 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
-          {leaders.map(({ position: key, players }) => (
-            <li key={key}>
-              <Link
-                href={boardHref(key)}
-                className="group flex items-center justify-between border-b border-line pb-3"
-              >
-                <h3 className="text-[18px] font-semibold">
-                  {position(key).many}
-                  {key === "OL" && view === "overall" && <span className="font-normal text-soft"> {season}</span>}
-                </h3>
-                <span className="text-[15px] text-soft underline decoration-white/25 underline-offset-4 group-hover:text-ink">
-                  All
-                </span>
-              </Link>
-              <ol>
-                {players.map((p, i) => (
-                  <li key={p.id} className={i > 2 ? "max-sm:hidden" : ""}>
-                    <Link
-                      href={p.href as never}
-                      className="row-link -mx-2 flex items-center gap-2.5 rounded-xl px-2 py-1.5"
-                    >
-                      <span className="min-w-0 grow truncate">
-                        {key === "OL" && p.team ? nickname(p.team) : p.name}
-                        {key !== "OL" && p.team && (
-                          <span className="ml-2 text-[14px] text-dim">{p.team}</span>
-                        )}
-                      </span>
-                      <Grade value={p[by] ?? p.grade} className="text-[19px]" />
-                    </Link>
-                  </li>
-                ))}
-              </ol>
-            </li>
-          ))}
-        </ul>
+        <BestByPosition
+          title={view === "overall" ? "Best overall at each position" : `Best at each position in ${season}`}
+          lists={leaders.map(({ position: key, players }) => ({
+            position: key,
+            players: players.map(({ id, name, href, team, portrait, ...p }) => ({
+              id,
+              name,
+              href,
+              team,
+              portrait,
+              grade: p[by] ?? p.grade,
+            })),
+          }))}
+        />
       </section>
 
       <section className="mt-24 sm:mt-32">

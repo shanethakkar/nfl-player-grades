@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowUp } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { BoardRow, RankBy } from "@/lib/data/board";
 import { COMPONENTS, position as positionInfo } from "@/lib/positions";
@@ -10,6 +10,7 @@ import { gradeHex } from "@/lib/grade";
 import { initial } from "@/lib/names";
 import { shares } from "@/lib/scale";
 import { nickname } from "@/lib/teams";
+import { readUrl, writeUrl } from "@/lib/url-state";
 import { WEIGHTS } from "@/lib/weights";
 
 import { Grade, RangeBar } from "./Grade";
@@ -114,13 +115,42 @@ export function Board({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `lead` only depends on the page
   }, [rows, showAll, sort, stats]);
 
-  const sortBy = (c: Column) =>
-    setSort((s) => (s.key === c.key ? { key: c.key, asc: !s.asc } : { key: c.key, asc: !!c.lowFirst }));
+  useLayoutEffect(() => {
+    const url = readUrl();
+    const picked = url.get("view");
+    // An address that names a view wins. Otherwise keep the one from the last position.
+    const opened = picked === "stats" || picked === "advanced" ? picked : lastView;
+    if (position) {
+      lastView = opened;
+      setView(opened);
+      writeUrl({ view: opened === "list" ? null : opened });
+    }
+    const key = url.get("sort");
+    const known = key === by || (position && statColumns(position, opened === "advanced").some((c) => c.key === key));
+    if (key && known) setSort({ key, asc: url.get("order") === "asc" });
+    if (url.get("limited") === "show") setShowAll(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+  }, []);
+
+  const changeSort = (key: string, asc: boolean) => {
+    setSort({ key, asc });
+    writeUrl({ sort: key === by && !asc ? null : key, order: asc ? "asc" : null });
+  };
   const show = (v: View) => {
     lastView = v;
     setView(v);
+    writeUrl({ view: v === "list" ? null : v });
     // The list has no headings to sort by, and the two sets of stats don't overlap.
-    if (v !== view && !(view === "list" && v === "stats") && sort.key !== by) setSort({ key: by, asc: false });
+    if (v !== view && !(view === "list" && v === "stats") && sort.key !== by) changeSort(by, false);
+  };
+  const sortBy = (c: Column) => {
+    // Wide screens show the stats for `list` too. A phone needs `stats` to see what the order means.
+    if (c !== lead && view === "list") show("stats");
+    changeSort(c.key, sort.key === c.key ? !sort.asc : !!c.lowFirst);
+  };
+  const showLimited = () => {
+    setShowAll(!showAll);
+    writeUrl({ limited: showAll ? null : "show" });
   };
   const byRank = sort.key === by && !sort.asc;
 
@@ -398,7 +428,7 @@ export function Board({
       </div>
 
       {unranked > 0 && (
-        <button type="button" onClick={() => setShowAll((v) => !v)} className="control mt-6">
+        <button type="button" onClick={showLimited} className="control mt-6">
           {showAll ? "Hide" : "Show"} {unranked} players with limited snaps
         </button>
       )}
