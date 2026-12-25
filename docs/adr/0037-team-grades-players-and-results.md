@@ -1,6 +1,6 @@
 # 0037 - Team grades: half players, half results
 
-- **Status**: Accepted
+- **Status**: Superseded by 0038, except the snap split for traded players
 - **Date**: 2026-12-25
 - **Amends**: 0026
 

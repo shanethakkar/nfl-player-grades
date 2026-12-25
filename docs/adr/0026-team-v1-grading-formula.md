@@ -1,6 +1,6 @@
 # ADR-0026 — Team v1 Grading Formula
 
-**Status:** Accepted (v1 design — 2026-05-25, pre-implementation)
+**Status:** Superseded by 0038 (accepted 2026-05-25)
 **Date:** 2026-05-25
 
 ---

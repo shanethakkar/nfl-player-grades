@@ -398,14 +398,6 @@ export type SchemaMigrationsRow = {
   applied_at: string;
 };
 
-export type ScratchPsRow = {
-  player_id: number | null;
-  season: number | null;
-  o: number | null;
-  d: number | null;
-  games: number | null;
-};
-
 export type ScratchTeamRow = {
   team_id: number | null;
   season: number | null;
@@ -423,6 +415,10 @@ export type ScratchTeamRow = {
   st_percentile: number | null;
   data_tier_reason: string | null;
   through_week: number | null;
+  offense_epa: number | null;
+  defense_epa: number | null;
+  offense_players_z: number | null;
+  defense_players_z: number | null;
 };
 
 export type SeasonGradesRow = {
@@ -477,7 +473,6 @@ export type TeamGradeComponentsRow = {
   phase: string;
   position: string;
   position_grade: number;
-  weight: number;
   n_players: number;
   total_snaps: number;
 };
@@ -501,8 +496,9 @@ export type TeamGradesRow = {
   through_week: number | null;
   offense_epa: number | null;
   defense_epa: number | null;
-  offense_players_z: number | null;
-  defense_players_z: number | null;
+  offense_success: number | null;
+  defense_success: number | null;
+  st_epa: number | null;
 };
 
 export type TeamOlComponentsRow = {

@@ -158,16 +158,16 @@ either side. OL has no Rating.
 ## Team grades
 
 One row per team per season in `team_grades`
-([ADR-0026](adr/0026-team-v1-grading-formula.md),
-[ADR-0037](adr/0037-team-grades-players-and-results.md)). The offense and
-defense grades are half players and half results:
+([ADR-0038](adr/0038-team-grades-from-results.md)). Teams are graded on
+results, not on their players' grades:
 
-- **Players:** season grades averaged by the snaps each player took for that
-  team, then across positions with the weights in `weights.py`.
-- **Results:** expected points per play, adjusted for opponents, garbage time
-  left out.
+- **Offense and defense:** expected points per play and success rate, equally
+  weighted. Both are adjusted for opponents and count every run and pass.
+- **Special teams:** expected points per game from kicks, punts and returns.
+- **Overall:** 55% offense, 35% defense, 10% special teams.
 
-Kicking is players only. Overall is 55% offense, 40% defense and 5% kicking.
+`team_grade_components` holds the player grades by position shown beside them,
+averaged by the snaps each player took for that team. They carry no weight.
 
 ## Cross-position comparability
 
@@ -194,8 +194,8 @@ Kicking is players only. Overall is 55% offense, 40% defense and 5% kicking.
 | RB | 0.30 | 0.26 |
 
 The Rating predicts the next season's grade at 0.47; last season's grade alone
-manages 0.42. Team grades correlate with point differential at 0.94,
-partly because results are half of them.
+manages 0.42. Team grades correlate with point differential at 0.95
+and with the next season's at 0.45.
 
 `nflgrades validity` checks grades against Pro Bowls and AP All-Pro teams.
 They never pick a Formula. This is the chance an honored player outgrades one

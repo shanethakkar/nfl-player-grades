@@ -74,13 +74,19 @@ export default function MethodologyPage() {
       <Section title="Team grades">
         <Text>
           <p>
-            A team&rsquo;s offense and defense grades are half its players&rsquo; season grades and half what
-            the unit did on the field: points added or saved per play, adjusted for opponents. Player stats
-            alone miss coaching and how well a group plays together, most of all on defense.
+            Teams are graded on what they did, not on their players&rsquo; grades. Offense and defense each
+            average two numbers, both adjusted for opponents: expected points per play, and success rate, the
+            share of plays that improved a team&rsquo;s chance to score.
           </p>
           <p>
-            Players who changed teams count toward each one by the snaps they played there. Overall is 55%
-            offense, 40% defense and 5% kicking.
+            I tested 29 stats and several machine learning models on how well one half of a team&rsquo;s games
+            predicted the other half. These two together came within a hair of the best model and are much
+            easier to follow.
+          </p>
+          <p>
+            Special teams counts every kick, punt and return. Overall is 55% offense, 35% defense and 10%
+            special teams. The grades by position on each team page come from its players and don&rsquo;t feed
+            into the team grade.
           </p>
         </Text>
       </Section>

@@ -75,4 +75,5 @@ ADR. If it took more than 5 minutes of thought, write one.
 | 0034 | A multi-season Rating, and a scale where an average starter is 75 | Accepted |
 | 0035 | Formulas v2, with measured shrinkage | Accepted |
 | 0036 | Stops and playing time for linebackers, corners and safeties | Accepted |
-| 0037 | Team grades: half players, half results | Accepted |
+| 0037 | Team grades: half players, half results | Superseded by 0038 |
+| 0038 | Team grades from results | Accepted |

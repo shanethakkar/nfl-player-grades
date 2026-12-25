@@ -15,7 +15,7 @@ const COLUMNS = [
   { key: "overall", label: "Overall" },
   { key: "offense", label: "Offense" },
   { key: "defense", label: "Defense" },
-  { key: "specialTeams", label: "Kicking" },
+  { key: "specialTeams", label: "Special teams" },
   { key: "wins", label: "Record" },
   { key: "pointDiff", label: "Point diff." },
 ] as const;

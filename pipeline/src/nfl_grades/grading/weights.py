@@ -735,41 +735,20 @@ OL_V1_CONFIDENCE_FULL_PLAYS: int = 1000
 
 
 # ---------------------------------------------------------------------------
-# Team v1 overall grading — ADR-0026
+# Team grades (ADR-0038)
 #
-# Position weights within each phase, and phase weights into the overall.
-# All derived empirically — see docs/grading/audits/2026-05-25-team-weights.md
-# for the audit (ridge regression of team success on snap-weighted per-
-# position grades + cap-allocation cross-check).
+# Each phase averages the z-scores of its results; Overall weighs the phases.
+# Both were chosen by predicting one half of a season's games from the other.
 # ---------------------------------------------------------------------------
 
-TEAM_V1_OFFENSE_WEIGHTS: dict[str, float] = {
-    "QB": 0.45,
-    "OL": 0.25,
-    "WR": 0.13,
-    "RB": 0.09,
-    "TE": 0.08,
+TEAM_V3_PHASES: dict[str, dict[str, float]] = {
+    "offense": {"offense_epa": 0.50, "offense_success": 0.50},
+    "defense": {"defense_epa": 0.50, "defense_success": 0.50},
+    "st": {"st_epa": 1.00},
 }
 
-TEAM_V1_DEFENSE_WEIGHTS: dict[str, float] = {
-    "EDGE": 0.24,
-    "CB":   0.24,
-    "LB":   0.22,
-    "S":    0.20,
-    "iDL":  0.10,
-}
-
-TEAM_V1_ST_WEIGHTS: dict[str, float] = {
-    "K": 0.52,
-    "P": 0.48,
-}
-
-TEAM_V1_PHASE_WEIGHTS: dict[str, float] = {
+TEAM_V3_PHASE_WEIGHTS: dict[str, float] = {
     "offense": 0.55,
-    "defense": 0.40,
-    "st":      0.05,
+    "defense": 0.35,
+    "st": 0.10,
 }
-
-# How much of the offense and defense grades is team results (expected points
-# per play, adjusted for opponents) instead of player grades (ADR-0037).
-TEAM_V2_RESULTS_SHARE: float = 0.50

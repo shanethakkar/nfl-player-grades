@@ -43,12 +43,6 @@ BY_POSITION: dict[str, dict[str, float]] = {
     "P": w.P_V1_WEIGHTS,
 }
 
-TEAM_PHASES: dict[str, dict[str, float]] = {
-    "offense": w.TEAM_V1_OFFENSE_WEIGHTS,
-    "defense": w.TEAM_V1_DEFENSE_WEIGHTS,
-    "st": w.TEAM_V1_ST_WEIGHTS,
-}
-
 
 def _table(name: str, table: dict[str, dict[str, float]]) -> str:
     lines = [f"export const {name}: Record<string, Record<string, number>> = {{"]
@@ -61,15 +55,10 @@ def _table(name: str, table: dict[str, dict[str, float]]) -> str:
 
 
 def render() -> str:
-    phases = ", ".join(f"{k}: {v:g}" for k, v in w.TEAM_V1_PHASE_WEIGHTS.items())
     return "\n".join(
         [
             HEADER,
             _table("WEIGHTS", BY_POSITION),
-            "",
-            _table("TEAM_WEIGHTS", TEAM_PHASES),
-            "",
-            f"export const TEAM_PHASE_WEIGHTS: Record<string, number> = {{ {phases} }};",
             "",
         ]
     )

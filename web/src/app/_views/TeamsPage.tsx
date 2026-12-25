@@ -12,7 +12,7 @@ export async function teamsMetadata(season?: number): Promise<Metadata> {
   const year = season ?? (await getTeamSeasons())[0];
   return {
     title: `Teams, ${year}`,
-    description: `All 32 NFL teams graded on offense, defense and kicking for ${year}.`,
+    description: `All 32 NFL teams graded on offense, defense and special teams for ${year}.`,
   };
 }
 

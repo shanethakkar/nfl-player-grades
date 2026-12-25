@@ -1,31 +1,14 @@
-"""Team-level overall grading (ADR-0026, ADR-0037).
+"""Team grades (ADR-0038).
 
-Offense and Defense are half player grades and half team results. The player
-half aggregates *existing* player grades in two stages:
+Offense, Defense and special teams are graded on what the team did, not on its
+players' grades. Each is the weighted average of its standardized results
+(``team_results``), standardized across the season's 32 teams and put on the
+same 0-100 scale as players. Overall is the weighted average of the three.
 
-  Stage 1 — within a position: snap-weighted average of every player's
-    composite_z value at that position on the team. A traded player counts
-    for each team by the snaps he played there. OL is exempt — its
-    team-level z-score (team_ol_grades.composite_z) is plugged in directly.
-
-  Stage 2 — across positions in a phase: position-weighted sum of
-    Stage 1 z-scores → phase composite z, standardized within the
-    season's 32-team cohort.
-
-  Results — opponent-adjusted expected points per play (team_results.py),
-    standardized and averaged in. Public player stats miss scheme and
-    coverage as a unit, so the players' sum alone can badly misjudge a
-    defense. Kicking has no results half. The mix is standardized and
-    sigmoided to a phase grade.
-
-  Overall composite = phase-weighted sum of phase z-scores, standardized
-    + sigmoided the same way.
-
-Position + phase weights are empirically derived; see ADR-0026 §Position
-Weights and the audit at docs/grading/audits/2026-05-25-team-weights.md.
-
-All inputs come from already-populated tables (season_grades,
-team_ol_grades, player_team_snaps, plays).
+Beside them, ``team_grade_components`` holds a team's grade at each position:
+the average of its players' season grades, weighted by the snaps each took for
+that team. The offensive line has one grade per team already. These explain
+who played well and carry no weight in the team grade.
 """
 
 from __future__ import annotations
@@ -40,20 +23,15 @@ from sqlalchemy.engine import Connection
 
 from nfl_grades.db import pipeline_run, transaction
 from nfl_grades.grading import composite, progress, sigmoid, team_results
-from nfl_grades.grading.weights import (
-    TEAM_V1_DEFENSE_WEIGHTS,
-    TEAM_V1_OFFENSE_WEIGHTS,
-    TEAM_V1_PHASE_WEIGHTS,
-    TEAM_V1_ST_WEIGHTS,
-    TEAM_V2_RESULTS_SHARE,
-)
+from nfl_grades.grading.weights import TEAM_V3_PHASE_WEIGHTS, TEAM_V3_PHASES
 
 logger = logging.getLogger(__name__)
 
-PHASES: dict[str, dict[str, float]] = {
-    "offense": TEAM_V1_OFFENSE_WEIGHTS,
-    "defense": TEAM_V1_DEFENSE_WEIGHTS,
-    "st": TEAM_V1_ST_WEIGHTS,
+# Which side of the ball each position is listed under.
+POSITION_PHASES: dict[str, str] = {
+    **dict.fromkeys(("QB", "OL", "WR", "RB", "TE"), "offense"),
+    **dict.fromkeys(("EDGE", "iDL", "LB", "CB", "S"), "defense"),
+    **dict.fromkeys(("K", "P"), "st"),
 }
 
 # Which snap column per position. Defensive players get their defense
@@ -77,7 +55,7 @@ class RunResult:
 
 def _load_player_position_data(conn: Connection, season: int) -> pd.DataFrame:
     """One row per (team_id, season, position, player_id) with the player's
-    composite_z and the snaps he played for that team in the right phase."""
+    composite_grade and the snaps he played for that team in the right phase."""
     sql = text(
         """
         SELECT
@@ -85,7 +63,6 @@ def _load_player_position_data(conn: Connection, season: int) -> pd.DataFrame:
             sg.season,
             sg.position,
             sg.player_id,
-            sg.composite_z,
             sg.composite_grade,
             ts.snaps_offense,
             ts.snaps_defense,
@@ -115,12 +92,11 @@ def _load_player_position_data(conn: Connection, season: int) -> pd.DataFrame:
 
 
 def _load_ol_grades(conn: Connection, season: int) -> pd.DataFrame:
-    """One row per team_id with the OL composite_z + composite_grade."""
+    """One row per team_id with the OL composite_grade."""
     sql = text(
         """
         SELECT
             team_id,
-            composite_z   AS ol_z,
             composite_grade AS ol_grade
         FROM team_ol_grades
         WHERE season = :season
@@ -137,11 +113,10 @@ def _load_ol_grades(conn: Connection, season: int) -> pd.DataFrame:
 def aggregate_per_position(
     player_df: pd.DataFrame, ol_df: pd.DataFrame
 ) -> pd.DataFrame:
-    """Stage 1: snap-weighted per-(team, position) z-score and grade.
+    """Snap-weighted grade for each position on each team.
 
-    Returns one row per (team_id, position) with:
-      position_z    — snap-weighted mean of player composite_z
-      position_grade — snap-weighted mean of player composite_grade (for UI)
+    Returns one row per (team_id, phase, position) with:
+      position_grade — snap-weighted mean of player composite_grade
       total_snaps   — denominator
       n_players     — distinct players contributing
     OL is appended directly from team_ol_grades (no aggregation).
@@ -151,9 +126,6 @@ def aggregate_per_position(
     def _agg(g: pd.DataFrame) -> pd.Series:
         return pd.Series(
             {
-                "position_z": float(
-                    np.average(g["composite_z"], weights=g["snaps"])
-                ),
                 "position_grade": float(
                     np.average(g["composite_grade"], weights=g["snaps"])
                 ),
@@ -167,38 +139,13 @@ def aggregate_per_position(
     # OL: plug in team_ol_grades directly.
     ol_rows = ol_df.assign(
         position="OL",
-        position_z=ol_df["ol_z"],
         position_grade=ol_df["ol_grade"],
         total_snaps=0,
         n_players=5,  # nominal — an OL is 5 players, no per-player attribution
-    )[["team_id", "position", "position_z", "position_grade", "total_snaps", "n_players"]]
+    )[["team_id", "position", "position_grade", "total_snaps", "n_players"]]
 
-    return pd.concat([per_pos, ol_rows], ignore_index=True)
-
-
-def compute_phase_z(per_pos: pd.DataFrame, phase_weights: dict[str, float]) -> pd.Series:
-    """Stage 2 (z-score path): position-weighted sum of per-position z-scores
-    for a single phase. Returns a Series indexed by team_id.
-
-    Falls back to weight redistribution if a team is missing a position
-    in the phase (rare — typically a one-off K/P injury wipeout)."""
-    positions = list(phase_weights.keys())
-    sub = per_pos[per_pos["position"].isin(positions)].copy()
-    wide = sub.pivot(index="team_id", columns="position", values="position_z")
-
-    teams = wide.index
-    out = pd.Series(0.0, index=teams, dtype=float)
-    for team_id in teams:
-        row = wide.loc[team_id]
-        present = {p: phase_weights[p] for p in positions if p in row.index and pd.notna(row[p])}
-        if not present:
-            out.loc[team_id] = np.nan
-            continue
-        # Renormalize the weights of the present positions so they sum to 1
-        # (handles the rare missing-position case cleanly).
-        total = sum(present.values())
-        out.loc[team_id] = sum(row[p] * (w / total) for p, w in present.items())
-    return out
+    out = pd.concat([per_pos, ol_rows], ignore_index=True)
+    return out.assign(phase=out["position"].map(POSITION_PHASES))
 
 
 def _standardize(s: pd.Series) -> pd.Series:
@@ -213,95 +160,30 @@ def _standardize(s: pd.Series) -> pd.Series:
     return (s - mu) / sd
 
 
-def mix_results(players_z: pd.Series, epa: pd.Series) -> pd.Series:
-    """Average a phase's player z with its standardized results."""
-    share = TEAM_V2_RESULTS_SHARE
-    return _standardize((1 - share) * players_z + share * _standardize(epa))
-
-
 # ---------------------------------------------------------------------------
 # Top-level run
 # ---------------------------------------------------------------------------
 
 
-def compute_grades(
-    player_df: pd.DataFrame, ol_df: pd.DataFrame, results: pd.DataFrame
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Returns (team_grades_df, components_df). ``results`` holds
-    ``offense_epa`` and ``defense_epa`` by team_id (``team_results.load``).
-
-    team_grades_df columns:
-      team_id, overall_grade, offense_grade, defense_grade, st_grade,
-      overall_z, offense_z, defense_z, st_z,
-      overall_percentile, offense_percentile, defense_percentile, st_percentile,
-      offense_epa, defense_epa, offense_players_z, defense_players_z,
-      data_tier_reason
-
-    components_df columns:
-      team_id, phase, position, position_grade, weight, n_players, total_snaps
-    """
-    per_pos = aggregate_per_position(player_df, ol_df)
-
-    # Stage 2 per phase: raw phase z = position-weighted sum of position z's.
-    phase_raw = {}
-    for phase, weights in PHASES.items():
-        phase_raw[phase] = compute_phase_z(per_pos, weights)
-
-    # Standardize each phase's raw composite within the 32-team cohort,
-    # then sigmoid to a 0-100 phase grade.
-    # Only teams with both Offense and Defense grades are graded (the
-    # columns are NOT NULL; it matters only in a season's first weeks), and
-    # only they set the standardization scale.
-    offense_teams = phase_raw["offense"].dropna().index
-    team_ids = pd.Index(sorted(offense_teams.intersection(phase_raw["defense"].dropna().index)))
-    out = pd.DataFrame(index=team_ids)
-    for phase, raw in phase_raw.items():
-        z = _standardize(raw.reindex(team_ids))
-        if f"{phase}_epa" in results:
-            out[f"{phase}_players_z"] = z
-            out[f"{phase}_epa"] = results[f"{phase}_epa"].reindex(team_ids)
-            z = mix_results(z, out[f"{phase}_epa"])
-        out[f"{phase}_z"] = z
-        out[f"{phase}_grade"] = sigmoid.to_grade(z.values)
-        out[f"{phase}_percentile"] = z.rank(pct=True) * 100.0
-
-    # Overall: phase-weighted mean of phase z-scores → standardize → sigmoid.
-    # A phase with no grades (in-season, before any K/P qualifies) drops out
-    # and the remaining phase weights are renormalized.
-    phase_z = out[[f"{phase}_z" for phase in TEAM_V1_PHASE_WEIGHTS]].rename(
-        columns=lambda c: c.removesuffix("_z")
+def compute_grades(results: pd.DataFrame) -> pd.DataFrame:
+    """Grade every team from its results, indexed by team_id
+    (``team_results.load``). Returns one row per team: ``results`` plus a
+    _z, _grade and _percentile for each phase and for overall."""
+    result_z = results.apply(_standardize)
+    phase_z = pd.DataFrame(
+        {
+            phase: _standardize(composite.combine(result_z, weights))
+            for phase, weights in TEAM_V3_PHASES.items()
+        }
     )
-    overall_z = _standardize(composite.combine(phase_z, TEAM_V1_PHASE_WEIGHTS))
-    out["overall_z"] = overall_z
-    out["overall_grade"] = sigmoid.to_grade(overall_z.values)
-    out["overall_percentile"] = overall_z.rank(pct=True) * 100.0
+    phase_z["overall"] = _standardize(composite.combine(phase_z, TEAM_V3_PHASE_WEIGHTS))
 
-    missing = phase_z.isna()
-    out["data_tier_reason"] = [
-        f"no {', '.join(missing.columns[row])} grades" if row.any() else None
-        for row in missing.to_numpy()
-    ]
-    out = out.reset_index().rename(columns={"index": "team_id"})
-
-    # Build the components DataFrame.
-    rows = []
-    for phase, weights in PHASES.items():
-        for pos, w in weights.items():
-            sub = per_pos[(per_pos["position"] == pos) & per_pos["team_id"].isin(team_ids)]
-            for _, r in sub.iterrows():
-                rows.append(
-                    {
-                        "team_id": int(r["team_id"]),
-                        "phase": phase,
-                        "position": pos,
-                        "position_grade": float(r["position_grade"]),
-                        "weight": float(w),
-                        "n_players": int(r["n_players"]),
-                        "total_snaps": int(r["total_snaps"]),
-                    }
-                )
-    components = pd.DataFrame(rows)
-    return out, components
+    out = results.copy()
+    for name, z in phase_z.items():
+        out[f"{name}_z"] = z
+        out[f"{name}_grade"] = sigmoid.to_grade(z.to_numpy())
+        out[f"{name}_percentile"] = z.rank(pct=True) * 100.0
+    return out.rename_axis("team_id").reset_index()
 
 
 # ---------------------------------------------------------------------------
@@ -336,15 +218,15 @@ def write_results(
                     overall_grade, offense_grade, defense_grade, st_grade,
                     overall_z, offense_z, defense_z, st_z,
                     overall_percentile, offense_percentile, defense_percentile, st_percentile,
-                    offense_epa, defense_epa, offense_players_z, defense_players_z,
-                    data_tier_reason, through_week
+                    offense_epa, offense_success, defense_epa, defense_success, st_epa,
+                    through_week
                 ) VALUES (
                     :team_id, :season,
                     :overall_grade, :offense_grade, :defense_grade, :st_grade,
                     :overall_z, :offense_z, :defense_z, :st_z,
                     :overall_percentile, :offense_percentile, :defense_percentile, :st_percentile,
-                    :offense_epa, :defense_epa, :offense_players_z, :defense_players_z,
-                    :data_tier_reason, :through_week
+                    :offense_epa, :offense_success, :defense_epa, :defense_success, :st_epa,
+                    :through_week
                 )
                 """
             ),
@@ -364,10 +246,10 @@ def write_results(
                 "defense_percentile": _float_or_none(row["defense_percentile"]),
                 "st_percentile": _float_or_none(row["st_percentile"]),
                 "offense_epa": float(row["offense_epa"]),
+                "offense_success": float(row["offense_success"]),
                 "defense_epa": float(row["defense_epa"]),
-                "offense_players_z": float(row["offense_players_z"]),
-                "defense_players_z": float(row["defense_players_z"]),
-                "data_tier_reason": row["data_tier_reason"],
+                "defense_success": float(row["defense_success"]),
+                "st_epa": _float_or_none(row["st_epa"]),
                 "through_week": through_week,
             },
         )
@@ -380,10 +262,10 @@ def write_results(
                 """
                 INSERT INTO team_grade_components (
                     team_id, season, phase, position,
-                    position_grade, weight, n_players, total_snaps
+                    position_grade, n_players, total_snaps
                 ) VALUES (
                     :team_id, :season, :phase, :position,
-                    :position_grade, :weight, :n_players, :total_snaps
+                    :position_grade, :n_players, :total_snaps
                 )
                 """
             ),
@@ -393,7 +275,6 @@ def write_results(
                 "phase": row["phase"],
                 "position": row["position"],
                 "position_grade": float(row["position_grade"]),
-                "weight": float(row["weight"]),
                 "n_players": int(row["n_players"]),
                 "total_snaps": int(row["total_snaps"]),
             },
@@ -420,13 +301,8 @@ def run(season: int, *, conn: Connection | None = None) -> RunResult:
                 )
                 return RunResult(season=season, n_teams=0, n_components=0)
 
-            team_grades, components = compute_grades(player_df, ol_df, results)
-            n_skipped = player_df["team_id"].nunique() - len(team_grades)
-            if n_skipped:
-                logger.warning(
-                    "team grading %d: %d teams lack offense or defense grades — skipped",
-                    season, n_skipped,
-                )
+            team_grades = compute_grades(results)
+            components = aggregate_per_position(player_df, ol_df)
             n_grades, n_components = write_results(
                 conn, team_grades, components, season,
                 through_week=season_progress.through_week,
@@ -438,4 +314,4 @@ def run(season: int, *, conn: Connection | None = None) -> RunResult:
     return RunResult(season=season, n_teams=n_grades, n_components=n_components)
 
 
-__all__ = ["RunResult", "aggregate_per_position", "compute_grades", "mix_results", "run"]
+__all__ = ["RunResult", "aggregate_per_position", "compute_grades", "run"]

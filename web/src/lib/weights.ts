@@ -87,26 +87,3 @@ export const WEIGHTS: Record<string, Record<string, number>> = {
     p_inside_20_rate: 0.3,
   },
 };
-
-export const TEAM_WEIGHTS: Record<string, Record<string, number>> = {
-  offense: {
-    QB: 0.45,
-    OL: 0.25,
-    WR: 0.13,
-    RB: 0.09,
-    TE: 0.08,
-  },
-  defense: {
-    EDGE: 0.24,
-    CB: 0.24,
-    LB: 0.22,
-    S: 0.2,
-    iDL: 0.1,
-  },
-  st: {
-    K: 0.52,
-    P: 0.48,
-  },
-};
-
-export const TEAM_PHASE_WEIGHTS: Record<string, number> = { offense: 0.55, defense: 0.4, st: 0.05 };

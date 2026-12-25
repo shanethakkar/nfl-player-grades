@@ -46,7 +46,7 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
     { label: "Defense", grade: team.defense, rank: place("defense") },
     ...(team.specialTeams == null
       ? []
-      : [{ label: "Kicking", grade: team.specialTeams, rank: place("specialTeams") }]),
+      : [{ label: "Special teams", grade: team.specialTeams, rank: place("specialTeams") }]),
   ];
   const ranked = [...units].sort((a, b) => a.rank - b.rank || b.grade - a.grade);
 

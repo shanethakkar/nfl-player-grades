@@ -1,7 +1,9 @@
-"""How a team's offense and defense actually did, adjusted for opponents (ADR-0037).
+"""How a team's offense, defense and special teams actually did (ADR-0038).
 
-Every offense and defense gets a rating in expected points per play, solved
-together so that each one's rating accounts for who it faced.
+Offense and defense are measured two ways on every run and pass: expected
+points added per play, and success rate (the share of plays that gained
+expected points). Every offense and defense is rated together, so each one's
+rating accounts for who it faced.
 """
 
 from __future__ import annotations
@@ -11,15 +13,13 @@ import pandas as pd
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from nfl_grades.grading.filters import GARBAGE_TIME_SQL
-
 # Average plays added to every rating. It keeps the first weeks of a season
 # sane, when teams share few opponents, and barely moves a full one.
 PRIOR_PLAYS = 200.0
 
-_MATCHUPS_SQL = text(f"""
-    SELECT o.team_id AS offense, d.team_id AS defense,
-           COUNT(*) AS plays, AVG(epa)::float AS epa
+_MATCHUPS_SQL = text("""
+    SELECT o.team_id AS offense, d.team_id AS defense, COUNT(*) AS plays,
+           AVG(epa)::float AS epa, AVG(success::int)::float AS success
     FROM plays
     JOIN team_aliases o ON o.alias = posteam
     JOIN team_aliases d ON d.alias = defteam
@@ -28,26 +28,45 @@ _MATCHUPS_SQL = text(f"""
       AND play_type IN ('pass', 'run')
       AND down IS NOT NULL
       AND epa IS NOT NULL
-      AND NOT {GARBAGE_TIME_SQL}
     GROUP BY 1, 2
 """)
 
+_SPECIAL_TEAMS_SQL = text("""
+    WITH kicks AS (
+        SELECT game_id, o.team_id AS offense, d.team_id AS defense, epa
+        FROM plays
+        JOIN team_aliases o ON o.alias = posteam
+        JOIN team_aliases d ON d.alias = defteam
+        WHERE season = :season
+          AND season_type = 'REG'
+          AND play_type IN ('kickoff', 'punt', 'field_goal', 'extra_point')
+          AND epa IS NOT NULL
+    ), sides AS (
+        SELECT game_id, offense AS team_id, epa FROM kicks
+        UNION ALL
+        SELECT game_id, defense, -epa FROM kicks
+    )
+    SELECT team_id, (SUM(epa) / COUNT(DISTINCT game_id))::float AS st_epa
+    FROM sides GROUP BY team_id
+""")
 
-def adjusted_epa(matchups: pd.DataFrame) -> pd.DataFrame:
-    """Rate every offense and defense from offense, defense, plays, epa rows.
 
-    Returns ``offense_epa`` and ``defense_epa`` indexed by team_id, in points
-    per play above average. Higher is better for both.
+def adjust(matchups: pd.DataFrame, metric: str) -> pd.DataFrame:
+    """Rate every offense and defense on ``metric``, a per-play average.
+
+    ``matchups`` has offense, defense, plays and the metric. Returns
+    ``offense_<metric>`` and ``defense_<metric>`` indexed by team_id, per play
+    above average. Higher is better for both.
     """
     teams = np.sort(pd.unique(matchups[["offense", "defense"]].to_numpy().ravel()))
     n = len(teams)
     off = np.searchsorted(teams, matchups["offense"].to_numpy())
     dfn = np.searchsorted(teams, matchups["defense"].to_numpy()) + n
     plays = matchups["plays"].to_numpy(dtype=float)
-    above = matchups["epa"].to_numpy(dtype=float)
+    above = matchups[metric].to_numpy(dtype=float)
     above = above - np.average(above, weights=plays)
 
-    # Ridge regression of epa on offense minus defense, weighted by plays.
+    # Ridge regression of the metric on offense minus defense, weighted by plays.
     x = np.zeros((len(matchups), 2 * n))
     rows = np.arange(len(matchups))
     x[rows, off] = 1.0
@@ -55,17 +74,23 @@ def adjusted_epa(matchups: pd.DataFrame) -> pd.DataFrame:
     xtw = x.T * plays
     rating = np.linalg.solve(xtw @ x + PRIOR_PLAYS * np.eye(2 * n), xtw @ above)
     return pd.DataFrame(
-        {"offense_epa": rating[:n], "defense_epa": rating[n:]},
+        {f"offense_{metric}": rating[:n], f"defense_{metric}": rating[n:]},
         index=pd.Index(teams, name="team_id"),
     )
 
 
 def load(conn: Connection, season: int) -> pd.DataFrame:
-    """Adjusted results for every team that has run a play this season."""
+    """Results by team_id: offense and defense ``_epa`` and ``_success``, and
+    ``st_epa``. Empty before a season's first game."""
     matchups = pd.DataFrame(conn.execute(_MATCHUPS_SQL, {"season": season}).mappings())
     if matchups.empty:
-        return pd.DataFrame(columns=["offense_epa", "defense_epa"], dtype=float)
-    return adjusted_epa(matchups)
+        return pd.DataFrame()
+    special = pd.DataFrame(conn.execute(_SPECIAL_TEAMS_SQL, {"season": season}).mappings())
+    return (
+        adjust(matchups, "epa")
+        .join(adjust(matchups, "success"))
+        .join(special.set_index("team_id"))
+    )
 
 
-__all__ = ["PRIOR_PLAYS", "adjusted_epa", "load"]
+__all__ = ["PRIOR_PLAYS", "adjust", "load"]
