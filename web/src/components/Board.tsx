@@ -52,6 +52,9 @@ function statColumns(position: string, advanced: boolean): Column[] {
   });
 }
 
+/** Narrow screens drop the lightest stats so names keep their room. */
+const statWidth = (i: number) => (i < 4 ? "" : i < 6 ? "max-lg:hidden" : "max-xl:hidden");
+
 /** The leaderboard. `position` null is the list across all positions. */
 export function Board({
   rows,
@@ -80,6 +83,7 @@ export function Board({
     () => (position ? statColumns(position, advanced) : []),
     [position, advanced],
   );
+  const rangeWidth = stats.length > 6 ? "hidden" : stats.length > 4 ? "max-xl:hidden" : "max-lg:hidden";
   const unranked = rows.filter((r) => !r.ranked).length;
 
   const shown = useMemo(() => {
@@ -181,11 +185,11 @@ export function Board({
             </th>
             {header(lead, overall ? "min-w-28" : "min-w-32")}
             {overall && (
-              <th scope="col" className={`font-medium max-lg:hidden ${position ? "w-[19%] pr-8" : "min-w-[340px]"}`}>
+              <th scope="col" className={`font-medium ${rangeWidth} ${position ? "w-[19%] pr-8" : "min-w-[340px]"}`}>
                 Likely range
               </th>
             )}
-            {stats.map((c) => header(c, "pl-2 text-right [&>button]:flex-row-reverse"))}
+            {stats.map((c, i) => header(c, `pl-2 text-right [&>button]:flex-row-reverse ${statWidth(i)}`))}
           </tr>
         </thead>
         <tbody>
@@ -235,12 +239,15 @@ export function Board({
                 {lead.show(r)}
               </td>
               {overall && (
-                <td className={`max-lg:hidden ${position ? "pr-8" : ""}`}>
+                <td className={`${rangeWidth} ${position ? "pr-8" : ""}`}>
                   {r.rating != null && <RangeBar rating={r.rating} low={r.low!} high={r.high!} />}
                 </td>
               )}
-              {stats.map((c) => (
-                <td key={c.key} className="pl-2 text-right text-[16px] tabular-nums max-md:hidden">
+              {stats.map((c, i) => (
+                <td
+                  key={c.key}
+                  className={`pl-2 text-right text-[16px] tabular-nums max-md:hidden ${statWidth(i)}`}
+                >
                   {c.show(r)}
                 </td>
               ))}

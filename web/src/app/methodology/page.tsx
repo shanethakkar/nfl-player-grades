@@ -75,8 +75,8 @@ export default function MethodologyPage() {
         <Text>
           <ol className="list-decimal space-y-4 pl-5 marker:text-dim">
             <li>
-              Stats are measured per play or per snap, so a player isn&rsquo;t rewarded only for being on the
-              field more.
+              Stats are measured per play or per snap. Playing time itself counts only for linebackers,
+              cornerbacks and safeties, because it shows trust the other stats miss.
             </li>
             <li>
               Passing, rushing and receiving results are adjusted for the defenses faced. Defensive stats
@@ -96,13 +96,13 @@ export default function MethodologyPage() {
         <Text>
           <p>
             I tested the overall grades by asking them to predict the next season&rsquo;s grade for 2023 to 2025. The
-            correlation was 0.46, where 1 is perfect and 0 is no better than guessing. Using only the previous
-            season&rsquo;s grade gives 0.41.
+            correlation was 0.47, where 1 is perfect and 0 is no better than guessing. Using only the previous
+            season&rsquo;s grade gives 0.42.
           </p>
           <p>
             Players change teams, get hurt and age, so nothing predicts the next season closely. Some positions
-            are also harder to judge than others. Cornerbacks, linebackers and kickers swing from year to year,
-            so their overall grades stay closer to 75. Interior linemen and tight ends are the steadiest.
+            are also harder to judge than others. Kickers, running backs and linebackers swing from year to
+            year, so their overall grades stay closer to 75. Interior linemen and tight ends are the steadiest.
           </p>
         </Text>
       </Section>

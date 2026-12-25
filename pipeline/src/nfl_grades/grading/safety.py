@@ -1,4 +1,4 @@
-"""Safety grading pipeline (ADR-0019, ADR-0035).
+"""Safety grading pipeline (ADR-0019, ADR-0036).
 
 Flow:
     1. ``extract_features``: reads ``pfr_def_coverage_s`` (ingested by
@@ -45,7 +45,15 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from nfl_grades.db import pipeline_run, transaction
-from nfl_grades.grading import coverage, empirical_bayes, preview, progress, scoring, zscore
+from nfl_grades.grading import (
+    coverage,
+    empirical_bayes,
+    playing_time,
+    preview,
+    progress,
+    scoring,
+    zscore,
+)
 from nfl_grades.grading.era_tier import _era_tier_for_season
 from nfl_grades.grading.progress import COMPLETE, SeasonProgress
 from nfl_grades.grading.weights import (
@@ -145,7 +153,9 @@ _FEATURES_SQL = text("""
         s.sacks,
         s.missed_tackles,
         s.pressures,
-        COALESCE(ps_agg.snaps_defense, 0) AS snaps_defense
+        COALESCE(ps_agg.snaps_defense, 0) AS snaps_defense,
+        ds.run_stops + ds.pass_stops AS stops,
+        ds.team_snaps
     FROM pfr_def_coverage_s s
     JOIN players p ON p.player_id = s.player_id
     JOIN (
@@ -160,6 +170,7 @@ _FEATURES_SQL = text("""
         WHERE season = :season
         GROUP BY player_id
     ) ps_agg ON ps_agg.player_id = s.player_id
+    LEFT JOIN defensive_stops ds ON ds.player_id = s.player_id AND ds.season = s.season
     WHERE s.season = :season
       AND COALESCE(ps_agg.snaps_defense, 0) >= :min_snaps
 """)
@@ -177,8 +188,8 @@ def extract_features(
         player_id, full_name, games, targets, completions, yards, tds_allowed,
         ints, pass_breakups, comb_tackles, tfl, sacks, missed_tackles,
         snaps_defense,
-        adj_yards_per_snap, passes_defended_per_snap, tfl_rate, pressure_rate,
-        tackles_per_snap, missed_tackle_rate, tackle_attempts
+        adj_yards_per_snap, passes_defended_per_snap, stop_rate, pressure_rate,
+        snap_share, missed_tackle_rate, tackle_attempts
     """
     rows = (
         conn.execute(
@@ -209,14 +220,9 @@ def extract_features(
         yards=df["yards"], tds=df["tds_allowed"], ints=df["ints"], snaps=df["snaps_defense"]
     )
     df["passes_defended_per_snap"] = df["pass_breakups"] / snaps
-    df["tfl_rate"] = df["tfl"] / snaps
+    df["stop_rate"] = df["stops"].astype(float) / snaps
+    df["snap_share"] = playing_time.snap_share(snaps, df["team_snaps"])
     df["pressure_rate"] = df["pressures"] / snaps
-
-    df["tackles_per_snap"] = np.where(
-        df["snaps_defense"] > 0,
-        df["comb_tackles"] / df["snaps_defense"],
-        np.nan,
-    )
 
     # tackle_attempts = comb + missed; used as EB sample size for missed_rate.
     df["tackle_attempts"] = df["comb_tackles"] + df["missed_tackles"]

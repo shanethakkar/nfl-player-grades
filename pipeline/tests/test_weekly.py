@@ -41,6 +41,7 @@ class TestStageOrder:
             "pfr-def-coverage-s",
             "pfr-def-passrush",
             "pfr-def-lb",
+            "defensive-stops",
             "pfr-rb-rush",
             "team-ol",
             "ftn-receiving",

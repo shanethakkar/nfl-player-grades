@@ -87,6 +87,7 @@ def ingest_stages(season: int) -> list[Stage]:
     """Every ingest stage for ``season``, in dependency order."""
     from nfl_grades.ingest import (
         defensive_player_stats,
+        defensive_stops,
         depth_charts,
         ftn_receiving,
         kicker,
@@ -127,6 +128,7 @@ def ingest_stages(season: int) -> list[Stage]:
             Stage("pfr-def-coverage-s", fresh(pfr_safety.run)),
             Stage("pfr-def-passrush", fresh(pfr_dl.run)),
             Stage("pfr-def-lb", fresh(pfr_lb.run)),
+            Stage("defensive-stops", fresh(defensive_stops.run)),
             Stage("pfr-rb-rush", fresh(pfr_rush.run)),
             Stage("team-ol", fresh(team_ol.run)),
         ]

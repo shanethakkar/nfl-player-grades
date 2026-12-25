@@ -1,8 +1,8 @@
-"""CB grading pipeline (ADR-0018, ADR-0035).
+"""CB grading pipeline (ADR-0018, ADR-0036).
 
 Flow:
     1. ``extract_features``: reads ``pfr_def_coverage`` (ingested by
-       ``ingest/pfr.py``) + ``player_seasons`` (for snaps_defense) and
+       ``ingest/pfr.py``), ``player_seasons`` and ``defensive_stops``, and
        computes per-rate metrics from raw counts.
     2. ``compute_grades``: pure-python —
          shrink → z-score →
@@ -44,7 +44,15 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from nfl_grades.db import pipeline_run, transaction
-from nfl_grades.grading import coverage, empirical_bayes, preview, progress, scoring, zscore
+from nfl_grades.grading import (
+    coverage,
+    empirical_bayes,
+    playing_time,
+    preview,
+    progress,
+    scoring,
+    zscore,
+)
 from nfl_grades.grading.era_tier import _era_tier_for_season
 from nfl_grades.grading.progress import COMPLETE, SeasonProgress
 from nfl_grades.grading.weights import (
@@ -146,7 +154,8 @@ _FEATURES_SQL = text("""
         pdc.comb_tackles,
         pdc.missed_tackles,
         pdc.slot_pct,
-        COALESCE(ps_agg.snaps_defense, 0) AS snaps_defense
+        COALESCE(ps_agg.snaps_defense, 0) AS snaps_defense,
+        ds.team_snaps
     FROM pfr_def_coverage pdc
     JOIN players p ON p.player_id = pdc.player_id
     JOIN (
@@ -161,6 +170,7 @@ _FEATURES_SQL = text("""
         WHERE season = :season
         GROUP BY player_id
     ) ps_agg ON ps_agg.player_id = pdc.player_id
+    LEFT JOIN defensive_stops ds ON ds.player_id = pdc.player_id AND ds.season = pdc.season
     WHERE pdc.season = :season
       AND pdc.targets >= :min_targets
 """)
@@ -181,7 +191,7 @@ def extract_features(
         games, targets, completions, yards, yac, tds, ints, pass_breakups,
         slot_pct, snaps_defense,
         adj_yards_per_snap, passes_defended_per_snap, target_rate,
-        tackles_per_snap, tackle_attempts, missed_tackle_rate
+        snap_share, tackle_attempts, missed_tackle_rate
     """
     rows = (
         conn.execute(
@@ -214,7 +224,7 @@ def extract_features(
     df["passes_defended_per_snap"] = df["pass_breakups"] / snaps
     # Targets per defensive snap: quarterbacks avoid the best corners.
     df["target_rate"] = df["targets"] / snaps
-    df["tackles_per_snap"] = df["comb_tackles"] / snaps
+    df["snap_share"] = playing_time.snap_share(snaps, df["team_snaps"])
     df["tackle_attempts"] = df["comb_tackles"] + df["missed_tackles"]
     df["missed_tackle_rate"] = (df["missed_tackles"] / df["tackle_attempts"]).where(
         df["tackle_attempts"] > 0

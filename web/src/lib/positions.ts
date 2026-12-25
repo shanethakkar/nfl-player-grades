@@ -124,6 +124,7 @@ export type Component = { label: string; short: string; about: string; format: F
 
 const RUSH_VALUE = "How much his team's expected points rose or fell on each run, adjusted for the defense.";
 const MISSED = "Share of tackle tries he missed. Lower is better.";
+const PLAYING_TIME = "Share of his defense's snaps he played, counting only games he appeared in.";
 const COVERAGE =
   "Yards given up in coverage per snap, with 20 added for a touchdown and 45 taken off for an interception. Lower is better.";
 
@@ -160,14 +161,14 @@ export const COMPONENTS: Record<string, Component> = {
   cb_passes_defended_per_snap: { label: "Plays on the ball", short: "PD rate", format: pct(1), about: "Passes broken up or intercepted per snap." },
   cb_target_rate: { label: "Being avoided", short: "Targeted", format: pct(1), about: "How often quarterbacks throw at him. Lower is better." },
   cb_missed_tackle_rate: { label: "Missed tackles", short: "Missed", format: pct(1), about: MISSED },
-  cb_tackles_per_snap: { label: "Tackling", short: "Tackle rate", format: pct(1), about: "Tackles per snap." },
+  cb_snap_share: { label: "Playing time", short: "Snap share", format: pct(0), about: PLAYING_TIME },
 
   s_adj_yards_allowed_per_snap: { label: "Coverage", short: "Yds allowed", format: two, about: COVERAGE },
   s_passes_defended_per_snap: { label: "Plays on the ball", short: "PD rate", format: pct(1), about: "Passes broken up or intercepted per snap." },
   s_missed_tackle_rate: { label: "Missed tackles", short: "Missed", format: pct(1), about: MISSED },
   s_pressure_rate: { label: "Pass rush", short: "Pressure", format: pct(1), about: "Pressures on the quarterback per snap." },
-  s_tackles_per_snap: { label: "Tackling", short: "Tackle rate", format: pct(1), about: "Tackles per snap." },
-  s_tfl_rate: { label: "Stops behind the line", short: "TFL rate", format: pct(1), about: "Tackles for loss per snap." },
+  s_stop_rate: { label: "Stops", short: "Stop rate", format: pct(1), about: "Tackles per snap that set the offense back. A shared tackle counts half." },
+  s_snap_share: { label: "Playing time", short: "Snap share", format: pct(0), about: PLAYING_TIME },
 
   edge_pressure_rate: { label: "Pressure", short: "Pressure", format: pct(1), about: "Sacks, hits and hurries per snap." },
   edge_sack_rate: { label: "Sacks", short: "Sack rate", format: pct(1), about: "Sacks per snap." },
@@ -182,7 +183,9 @@ export const COMPONENTS: Record<string, Component> = {
   idl_missed_tackle_rate: { label: "Missed tackles", short: "Missed", format: pct(1), about: MISSED },
 
   lb_tackle_rate: { label: "Tackling", short: "Tackle rate", format: pct(1), about: "Tackles per snap." },
-  lb_tfl_rate: { label: "Stops behind the line", short: "TFL rate", format: pct(1), about: "Tackles for loss per snap." },
+  lb_run_stop_rate: { label: "Run stops", short: "Run stops", format: pct(1), about: "Tackles on runs, per snap, that set the offense back. A shared tackle counts half." },
+  lb_pass_stop_rate: { label: "Pass stops", short: "Pass stops", format: pct(1), about: "Tackles on pass plays, per snap, that set the offense back. A shared tackle counts half." },
+  lb_snap_share: { label: "Playing time", short: "Snap share", format: pct(0), about: PLAYING_TIME },
   lb_adj_yards_allowed_per_snap: { label: "Coverage", short: "Yds allowed", format: two, about: COVERAGE },
   lb_missed_tackle_rate: { label: "Missed tackles", short: "Missed", format: pct(1), about: MISSED },
   lb_pressure_rate: { label: "Pass rush", short: "Pressure", format: pct(1), about: "Pressures on the quarterback per snap." },
@@ -190,6 +193,6 @@ export const COMPONENTS: Record<string, Component> = {
 
   k_fg_over_expected_per_att: { label: "Kicks made over expected", short: "Over expected", format: signed(2), about: "Kicks made compared with what an average kicker makes from the same distances, per kick." },
 
-  p_net_avg: { label: "Net yards", short: "Net avg.", format: one, about: "Yards per punt after subtracting the return." },
+  p_net_avg: { label: "Net yards", short: "Net avg.", format: one, about: "Yards per punt after subtracting the return, and 20 for a touchback." },
   p_inside_20_rate: { label: "Pinning opponents", short: "Inside 20", format: pct(1), about: "Share of punts that left the other team inside its own 20." },
 };

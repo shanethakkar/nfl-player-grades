@@ -13,12 +13,12 @@ pipeline stays pandas-native.
 
 | Source              | `nflreadpy` function           | Used for                               |
 |---------------------|--------------------------------|----------------------------------------|
-| Play-by-play        | `load_pbp`                     | EPA, WP, garbage-time filter, QB/RB/WR components, team quality |
+| Play-by-play        | `load_pbp`                     | EPA, WP, garbage-time filter, QB/RB/WR components, team quality, `defensive_stops` |
 | Rosters (season)    | `load_rosters`                 | `players`, `player_seasons`            |
 | Rosters (weekly)    | `load_rosters_weekly`          | Team-of-record for traded players      |
 | Depth charts        | `load_depth_charts`            | `depth_charts`                         |
 | NGS                 | `load_nextgen_stats(stat_type=...)` | QB / RB / WR/TE components        |
-| Snap counts         | `load_snap_counts`             | `player_seasons.snaps_*`               |
+| Snap counts         | `load_snap_counts`             | `player_seasons.snaps_*`, `defensive_stops.team_snaps` |
 | Participation / FTN | `load_ftn_charting`            | Personnel groupings, alignment (future)|
 | Players (master)    | `load_players`                 | Stable IDs, draft info, biographical   |
 | Schedules           | `load_schedules`               | Opponent + game context for adjustment |

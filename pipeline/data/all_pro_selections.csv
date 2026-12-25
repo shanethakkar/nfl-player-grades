@@ -1,0 +1,330 @@
+season,name,position,team
+2018,Desmond King,CB,1
+2018,Kyle Fuller,CB,1
+2018,Stephon Gilmore,CB,1
+2018,Aaron Donald,DT,1
+2018,Fletcher Cox,DT,1
+2018,J. J. Watt,EDGE,1
+2018,Khalil Mack,EDGE,1
+2018,Justin Tucker,K,1
+2018,Bobby Wagner,LB,1
+2018,Darius Leonard,LB,1
+2018,Luke Kuechly,LB,1
+2018,Michael Dickson,P,1
+2018,Patrick Mahomes,QB,1
+2018,Todd Gurley,RB,1
+2018,Tyreek Hill,RB,1
+2018,Derwin James,S,1
+2018,Eddie Jackson,S,1
+2018,Travis Kelce,TE,1
+2018,DeAndre Hopkins,WR,1
+2018,Michael Thomas,WR,1
+2018,Byron Jones,CB,2
+2018,Derwin James,CB,2
+2018,Xavien Howard,CB,2
+2018,Chris Jones,DT,2
+2018,J. J. Watt,DT,2
+2018,Cameron Jordan,EDGE,2
+2018,Danielle Hunter,EDGE,2
+2018,Myles Garrett,EDGE,2
+2018,Von Miller,EDGE,2
+2018,Aldrick Rosas,K,2
+2018,C. J. Mosley,LB,2
+2018,Leighton Vander Esch,LB,2
+2018,Von Miller,LB,2
+2018,Johnny Hekker,P,2
+2018,Drew Brees,QB,2
+2018,Christian McCaffrey,RB,2
+2018,Ezekiel Elliott,RB,2
+2018,Harrison Smith,S,2
+2018,Jamal Adams,S,2
+2018,George Kittle,TE,2
+2018,Julio Jones,WR,2
+2018,Tyreek Hill,WR,2
+2019,Marcus Peters,CB,1
+2019,Marlon Humphrey,CB,1
+2019,Stephon Gilmore,CB,1
+2019,Tre'Davious White,CB,1
+2019,Tyrann Mathieu,CB,1
+2019,Aaron Donald,DT,1
+2019,Cameron Heyward,DT,1
+2019,Chandler Jones,EDGE,1
+2019,T. J. Watt,EDGE,1
+2019,Justin Tucker,K,1
+2019,Bobby Wagner,LB,1
+2019,Demario Davis,LB,1
+2019,Eric Kendricks,LB,1
+2019,Brett Kern,P,1
+2019,Lamar Jackson,QB,1
+2019,Christian McCaffrey,RB,1
+2019,Jamal Adams,S,1
+2019,Minkah Fitzpatrick,S,1
+2019,George Kittle,TE,1
+2019,DeAndre Hopkins,WR,1
+2019,Michael Thomas,WR,1
+2019,Marcus Peters,CB,2
+2019,Richard Sherman,CB,2
+2019,DeForest Buckner,DT,2
+2019,Grady Jarrett,DT,2
+2019,Cameron Jordan,EDGE,2
+2019,Shaquil Barrett,EDGE,2
+2019,Josh Lambo,K,2
+2019,Darius Leonard,LB,2
+2019,Luke Kuechly,LB,2
+2019,T. J. Watt,LB,2
+2019,Tress Way,P,2
+2019,Russell Wilson,QB,2
+2019,Derrick Henry,RB,2
+2019,Justin Simmons,S,2
+2019,Tyrann Mathieu,S,2
+2019,Travis Kelce,TE,2
+2019,Chris Godwin,WR,2
+2019,Julio Jones,WR,2
+2020,Jalen Ramsey,CB,1
+2020,Xavien Howard,CB,1
+2020,Aaron Donald,DT,1
+2020,DeForest Buckner,DT,1
+2020,Myles Garrett,EDGE,1
+2020,T. J. Watt,EDGE,1
+2020,Jason Sanders,K,1
+2020,Bobby Wagner,LB,1
+2020,Darius Leonard,LB,1
+2020,Fred Warner,LB,1
+2020,Jake Bailey,P,1
+2020,Aaron Rodgers,QB,1
+2020,Derrick Henry,RB,1
+2020,Budda Baker,S,1
+2020,Minkah Fitzpatrick,S,1
+2020,Tyrann Mathieu,S,1
+2020,Travis Kelce,TE,1
+2020,Davante Adams,WR,1
+2020,Stefon Diggs,WR,1
+2020,Tyreek Hill,WR,1
+2020,Jaire Alexander,CB,2
+2020,Tre'Davious White,CB,2
+2020,Cameron Heyward,DT,2
+2020,Chris Jones,DT,2
+2020,Khalil Mack,EDGE,2
+2020,Za'Darius Smith,EDGE,2
+2020,Justin Tucker,K,2
+2020,Demario Davis,LB,2
+2020,Devin White,LB,2
+2020,Lavonte David,LB,2
+2020,Roquan Smith,LB,2
+2020,Jack Fox,P,2
+2020,Josh Allen,QB,2
+2020,Patrick Mahomes,QB,2
+2020,Alvin Kamara,RB,2
+2020,Jamal Adams,S,2
+2020,Jessie Bates,S,2
+2020,Calvin Ridley,WR,2
+2020,Cole Beasley,WR,2
+2020,DK Metcalf,WR,2
+2020,DeAndre Hopkins,WR,2
+2020,Justin Jefferson,WR,2
+2021,Jalen Ramsey,CB,1
+2021,Trevon Diggs,CB,1
+2021,Aaron Donald,DT,1
+2021,Cameron Heyward,DT,1
+2021,Myles Garrett,EDGE,1
+2021,T. J. Watt,EDGE,1
+2021,Justin Tucker,K,1
+2021,Darius Leonard,LB,1
+2021,De'Vondre Campbell,LB,1
+2021,Micah Parsons,LB,1
+2021,A. J. Cole,P,1
+2021,Aaron Rodgers,QB,1
+2021,Jonathan Taylor,RB,1
+2021,Jordan Poyer,S,1
+2021,Kevin Byard,S,1
+2021,Mark Andrews,TE,1
+2021,Cooper Kupp,WR,1
+2021,Davante Adams,WR,1
+2021,Deebo Samuel,WR,1
+2021,A. J. Terrell,CB,2
+2021,J. C. Jackson,CB,2
+2021,Chris Jones,DT,2
+2021,Jeffery Simmons,DT,2
+2021,Maxx Crosby,EDGE,2
+2021,Robert Quinn,EDGE,2
+2021,Daniel Carlson,K,2
+2021,Bobby Wagner,LB,2
+2021,Demario Davis,LB,2
+2021,Roquan Smith,LB,2
+2021,Bryan Anger,P,2
+2021,Tom Brady,QB,2
+2021,Budda Baker,S,2
+2021,Justin Simmons,S,2
+2021,Micah Hyde,S,2
+2021,Travis Kelce,TE,2
+2021,Ja'Marr Chase,WR,2
+2021,Justin Jefferson,WR,2
+2022,Patrick Surtain II,CB,1
+2022,Sauce Gardner,CB,1
+2022,Chris Jones,DT,1
+2022,Quinnen Williams,DT,1
+2022,Micah Parsons,EDGE,1
+2022,Nick Bosa,EDGE,1
+2022,Daniel Carlson,K,1
+2022,Fred Warner,LB,1
+2022,Matt Milano,LB,1
+2022,Roquan Smith,LB,1
+2022,Tommy Townsend,P,1
+2022,Patrick Mahomes,QB,1
+2022,Josh Jacobs,RB,1
+2022,Minkah Fitzpatrick,S,1
+2022,Talanoa Hufanga,S,1
+2022,Travis Kelce,TE,1
+2022,Davante Adams,WR,1
+2022,Justin Jefferson,WR,1
+2022,Tyreek Hill,WR,1
+2022,Jaire Alexander,CB,2
+2022,James Bradberry,CB,2
+2022,Dexter Lawrence,DT,2
+2022,Jeffery Simmons,DT,2
+2022,Haason Reddick,EDGE,2
+2022,Myles Garrett,EDGE,2
+2022,Justin Tucker,K,2
+2022,Bobby Wagner,LB,2
+2022,C. J. Mosley,LB,2
+2022,Demario Davis,LB,2
+2022,Ryan Stonehouse,P,2
+2022,Jalen Hurts,QB,2
+2022,Nick Chubb,RB,2
+2022,Derwin James,S,2
+2022,Justin Simmons,S,2
+2022,George Kittle,TE,2
+2022,A. J. Brown,WR,2
+2022,CeeDee Lamb,WR,2
+2022,Stefon Diggs,WR,2
+2023,DaRon Bland,CB,1
+2023,Sauce Gardner,CB,1
+2023,Trent McDuffie,CB,1
+2023,Aaron Donald,DT,1
+2023,Chris Jones,DT,1
+2023,Myles Garrett,EDGE,1
+2023,T. J. Watt,EDGE,1
+2023,Kyle Juszczyk,FB,1
+2023,Brandon Aubrey,K,1
+2023,Fred Warner,LB,1
+2023,Quincy Williams,LB,1
+2023,Roquan Smith,LB,1
+2023,A. J. Cole,P,1
+2023,Lamar Jackson,QB,1
+2023,Christian McCaffrey,RB,1
+2023,Antoine Winfield Jr.,S,1
+2023,Kyle Hamilton,S,1
+2023,George Kittle,TE,1
+2023,Amon-Ra St. Brown,WR,1
+2023,CeeDee Lamb,WR,1
+2023,Tyreek Hill,WR,1
+2023,Charvarius Ward,CB,2
+2023,Jaylon Johnson,CB,2
+2023,Taron Johnson,CB,2
+2023,Dexter Lawrence,DT,2
+2023,Nnamdi Madubuike,DT,2
+2023,Maxx Crosby,EDGE,2
+2023,Micah Parsons,EDGE,2
+2023,Patrick Ricard,FB,2
+2023,Jake Elliott,K,2
+2023,Bobby Wagner,LB,2
+2023,Demario Davis,LB,2
+2023,Patrick Queen,LB,2
+2023,Bryan Anger,P,2
+2023,Dak Prescott,QB,2
+2023,Kyren Williams,RB,2
+2023,Jessie Bates III,S,2
+2023,Justin Simmons,S,2
+2023,Sam LaPorta,TE,2
+2023,A. J. Brown,WR,2
+2023,Brandon Aiyuk,WR,2
+2023,Mike Evans,WR,2
+2023,Puka Nacua,WR,2
+2024,Derek Stingley Jr.,CB,1
+2024,Marlon Humphrey,CB,1
+2024,Patrick Surtain II,CB,1
+2024,Cameron Heyward,DT,1
+2024,Chris Jones,DT,1
+2024,Myles Garrett,EDGE,1
+2024,Trey Hendrickson,EDGE,1
+2024,Patrick Ricard,FB,1
+2024,Chris Boswell,K,1
+2024,Fred Warner,LB,1
+2024,Roquan Smith,LB,1
+2024,Zack Baun,LB,1
+2024,Jack Fox,P,1
+2024,Lamar Jackson,QB,1
+2024,Saquon Barkley,RB,1
+2024,Kerby Joseph,S,1
+2024,Xavier McKinney,S,1
+2024,Brock Bowers,TE,1
+2024,Amon-Ra St. Brown,WR,1
+2024,Ja'Marr Chase,WR,1
+2024,Justin Jefferson,WR,1
+2024,Christian Gonzalez,CB,2
+2024,Derwin James,CB,2
+2024,Trent McDuffie,CB,2
+2024,Jalen Carter,DT,2
+2024,Zach Allen,DT,2
+2024,Andrew Van Ginkel,EDGE,2
+2024,Nik Bonitto,EDGE,2
+2024,T. J. Watt,EDGE,2
+2024,Kyle Juszczyk,FB,2
+2024,Brandon Aubrey,K,2
+2024,Bobby Wagner,LB,2
+2024,Frankie Luvu,LB,2
+2024,Zaire Franklin,LB,2
+2024,Logan Cooke,P,2
+2024,Josh Allen,QB,2
+2024,Derrick Henry,RB,2
+2024,Budda Baker,S,2
+2024,Kyle Hamilton,S,2
+2024,George Kittle,TE,2
+2024,A. J. Brown,WR,2
+2024,CeeDee Lamb,WR,2
+2024,Terry McLaurin,WR,2
+2025,Cooper DeJean,CB,1
+2025,Derek Stingley Jr.,CB,1
+2025,Quinyon Mitchell,CB,1
+2025,Jeffery Simmons,DT,1
+2025,Zach Allen,DT,1
+2025,Micah Parsons,EDGE,1
+2025,Myles Garrett,EDGE,1
+2025,Will Anderson Jr.,EDGE,1
+2025,Kyle Juszczyk,FB,1
+2025,Will Reichard,K,1
+2025,Jack Campbell,LB,1
+2025,Jordyn Brooks,LB,1
+2025,Jordan Stout,P,1
+2025,Matthew Stafford,QB,1
+2025,Bijan Robinson,RB,1
+2025,Christian McCaffrey,RB,1
+2025,Kevin Byard,S,1
+2025,Kyle Hamilton,S,1
+2025,Trey McBride,TE,1
+2025,Jaxon Smith-Njigba,WR,1
+2025,Ja’Marr Chase,WR,1
+2025,Puka Nacua,WR,1
+2025,Derwin James,CB,2
+2025,Devon Witherspoon,CB,2
+2025,Patrick Surtain II,CB,2
+2025,Cameron Heyward,DT,2
+2025,Leonard Williams,DT,2
+2025,Aidan Hutchinson,EDGE,2
+2025,Brian Burns,EDGE,2
+2025,Danielle Hunter,EDGE,2
+2025,Patrick Ricard,FB,2
+2025,Brandon Aubrey,K,2
+2025,Devin Lloyd,LB,2
+2025,Ernest Jones IV,LB,2
+2025,Michael Dickson,P,2
+2025,Drake Maye,QB,2
+2025,Bijan Robinson,RB,2
+2025,James Cook,RB,2
+2025,Jessie Bates,S,2
+2025,Talanoa Hufanga,S,2
+2025,Xavier McKinney,S,2
+2025,Kyle Pitts,TE,2
+2025,Amon-Ra St. Brown,WR,2
+2025,Chris Olave,WR,2
+2025,George Pickens,WR,2

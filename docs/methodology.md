@@ -51,7 +51,9 @@ For each `(season, position, player)` the pipeline produces one
 4. **Empirical Bayes shrinkage** toward the positional mean, by sample size.
    Each `k` is measured from split-half reliability: it is the sample at which
    a stat is half signal, half noise
-   ([ADR-0035](adr/0035-formulas-v2-measured-shrinkage.md)).
+   ([ADR-0035](adr/0035-formulas-v2-measured-shrinkage.md)). K and P keep
+   hand-set values, because measured ones made no difference
+   ([ADR-0036](adr/0036-linebacker-corner-safety-v3.md)).
 5. **Z-score within (season, position)** using the plain (unweighted)
    mean and sample SD of the qualified players. Every player, qualified
    or not, is z-scored against that distribution.
@@ -171,11 +173,32 @@ either side. OL has no Rating.
 |---|---|---|
 | WR | 0.80 | 0.49 |
 | QB | 0.73 | 0.40 |
+| S | 0.57 | 0.33 |
 | TE | 0.55 | 0.49 |
+| LB | 0.54 | 0.34 |
+| CB | 0.47 | 0.38 |
 | RB | 0.30 | 0.26 |
 
-The Rating predicts the next season's grade at 0.46; last season's grade alone
-manages 0.41. Team grades correlate with point differential at 0.87.
+The Rating predicts the next season's grade at 0.47; last season's grade alone
+manages 0.42. Team grades correlate with point differential at 0.85.
+
+`nflgrades validity` checks grades against Pro Bowls and AP All-Pro teams.
+They never pick a Formula. This is the chance an honored player outgrades one
+who wasn't in the same season, 2018 on:
+
+| | All-Pro | Pro Bowl |
+|---|---|---|
+| QB | 0.97 | 0.88 |
+| WR | 0.96 | 0.91 |
+| CB | 0.96 | 0.87 |
+| iDL | 0.95 | 0.91 |
+| TE | 0.94 | 0.82 |
+| EDGE | 0.93 | 0.86 |
+| S | 0.92 | 0.84 |
+| K | 0.92 | 0.86 |
+| P | 0.92 | 0.95 |
+| RB | 0.90 | 0.83 |
+| LB | 0.88 | 0.79 |
 
 ## Limitations
 
@@ -186,6 +209,8 @@ manages 0.41. Team grades correlate with point differential at 0.87.
   season totals.
 - **No blocking data for one player.** OL is a unit grade; TE, RB and WR get
   no credit for blocking.
+- **Playing time counts at LB, CB and S.** Someone stuck behind a star on a
+  deep defense loses a little for it.
 - **Coverage is charged to the nearest defender**, whatever the call was.
 - **Depth charts** refresh weekly in season, and are end-of-season snapshots
   for past years.

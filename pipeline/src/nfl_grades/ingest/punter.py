@@ -22,6 +22,7 @@ from nfl_grades.ingest._cache import cache_or_fetch
 logger = logging.getLogger(__name__)
 
 PUNTER_STATS_MIN_SEASON: int = 2016
+TOUCHBACK_YARDS: int = 20
 
 
 @dataclass(frozen=True)
@@ -81,7 +82,7 @@ def _aggregate(pbp: pd.DataFrame, season: int) -> pd.DataFrame:
 
     # Normalize integer flags (some are float in pbp).
     flag_cols = (
-        "punt_inside_twenty", "punt_in_endzone", "punt_blocked",
+        "punt_inside_twenty", "touchback", "punt_blocked",
         "punt_fair_catch", "punt_out_of_bounds", "punt_downed",
     )
     for c in flag_cols:
@@ -99,7 +100,7 @@ def _aggregate(pbp: pd.DataFrame, season: int) -> pd.DataFrame:
         gross_yards=("kick_distance", "sum"),
         return_yards=("return_yards", "sum"),
         inside_20=("punt_inside_twenty", "sum"),
-        touchbacks=("punt_in_endzone", "sum"),
+        touchbacks=("touchback", "sum"),
         blocked=("punt_blocked", "sum"),
         fair_catches=("punt_fair_catch", "sum"),
         out_of_bounds=("punt_out_of_bounds", "sum"),
@@ -107,7 +108,12 @@ def _aggregate(pbp: pd.DataFrame, season: int) -> pd.DataFrame:
         epa_total=("epa", "sum"),
         long_punt=("kick_distance", "max"),
     ).reset_index()
-    grouped["net_yards"] = grouped["gross_yards"] - grouped["return_yards"]
+    # A touchback comes out to the 20, whatever the kick measured.
+    grouped["net_yards"] = (
+        grouped["gross_yards"]
+        - grouped["return_yards"]
+        - TOUCHBACK_YARDS * grouped["touchbacks"]
+    )
     return grouped
 
 

@@ -347,6 +347,20 @@ def ingest_punter_stats(season: int, refresh: bool) -> None:
     )
 
 
+@ingest.command(name="defensive-stops")
+@click.option("--season", type=int, required=True)
+@click.option("--refresh", is_flag=True)
+def ingest_defensive_stops(season: int, refresh: bool) -> None:
+    """Stops from pbp tacklers and team snaps from snap counts (2016+)."""
+    from .ingest import defensive_stops
+
+    result = defensive_stops.run(season, refresh=refresh)
+    click.echo(
+        f"season={result.season} rows_written={result.rows_written} "
+        f"skipped_no_match={result.rows_skipped_no_match}"
+    )
+
+
 @ingest.command(name="team-ol")
 @click.option("--season", type=int, required=True)
 @click.option("--refresh", is_flag=True)
@@ -394,6 +408,7 @@ def ingest_all(season: int, refresh: bool) -> None:
         ctx.invoke(ingest_pfr_def_coverage_s, season=season, refresh=refresh)
         ctx.invoke(ingest_pfr_def_passrush, season=season, refresh=refresh)
         ctx.invoke(ingest_pfr_def_lb, season=season, refresh=refresh)
+        ctx.invoke(ingest_defensive_stops, season=season, refresh=refresh)
         ctx.invoke(ingest_pfr_rb_rush, season=season, refresh=refresh)
         ctx.invoke(ingest_team_ol, season=season, refresh=refresh)
     if season >= 2022:
@@ -584,15 +599,18 @@ def regrade(season: int, position: str) -> None:
     is_flag=True,
     help="Label each season with the following season's Pro Bowl instead of its own.",
 )
-def validity(diagnose: bool, next_season: bool) -> None:
-    """Pro Bowl face-validity report for all positions (ADR-0029).
+@click.option("--all-pro", is_flag=True, help="Use the AP All-Pro teams instead of the Pro Bowl.")
+def validity(diagnose: bool, next_season: bool, all_pro: bool) -> None:
+    """Pro Bowl or All-Pro face-validity report for all positions (ADR-0029).
 
     Pearson r between composite grade and same-season Pro Bowl selection
     (0/1) for qualified player-seasons, joined on name and position group.
     Seasons without a Pro Bowl roster are excluded. A sanity check only:
     Formula changes are judged by the evaluation harness, not by this.
 
-    Pro Bowl data: pipeline/data/pro_bowl_selections.csv.
+    ``outgrades`` is how often an honored player outgrades one who wasn't.
+
+    Data: pipeline/data/pro_bowl_selections.csv and all_pro_selections.csv.
     """
     from .grading.validity import diagnose_match_rate, run_all
 
@@ -606,20 +624,21 @@ def validity(diagnose: bool, next_season: bool) -> None:
         click.echo(f"  unmatched sample          = {diag['unmatched_sample']}")
         click.echo()
 
-    results = run_all(next_season=next_season)
-    click.echo(f"Pro Bowl label: {'next' if next_season else 'same'} season")
+    results = run_all(next_season=next_season, all_pro=all_pro)
+    honor = "All-Pro" if all_pro else "Pro Bowl"
+    click.echo(f"{honor} label: {'next' if next_season else 'same'} season")
     click.echo(
-        f"{'POS':<6} {'n_qual':>7} {'n_PB':>5} {'PB_rate':>8} "
-        f"{'pearson_r':>10}   seasons"
+        f"{'POS':<6} {'n_qual':>7} {'n_yes':>5} {'rate':>8} "
+        f"{'pearson_r':>10} {'outgrades':>10}   seasons"
     )
-    click.echo("-" * 60)
+    click.echo("-" * 71)
     for r in results:
         r_str = f"{r.pearson_r:>+10.3f}" if r.pearson_r == r.pearson_r else f"{'n/a':>10}"
         click.echo(
             f"{r.position:<6} {r.n_player_seasons:>7d} "
             f"{r.n_pro_bowls:>5d} "
             f"{r.pro_bowl_rate:>7.1%} "
-            f"{r_str}   {r.seasons_covered}"
+            f"{r_str} {r.outgrades:>10.2f}   {r.seasons_covered}"
         )
 
 

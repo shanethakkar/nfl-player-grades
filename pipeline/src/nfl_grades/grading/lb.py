@@ -1,7 +1,7 @@
-"""LB grading pipeline (ADR-0022, ADR-0032, ADR-0035).
+"""LB grading pipeline (ADR-0022, ADR-0032, ADR-0036).
 
 Flow:
-    1. ``extract_features``: reads ``pfr_def_lb`` + ``player_seasons``,
+    1. ``extract_features``: reads ``pfr_def_lb``, ``defensive_stops`` and ``player_seasons``,
        leaves out LB-listed edge rushers (``filters.lb_is_edge_sql``; EDGE
        grades them), computes per-snap rates.
     2. ``compute_grades``: shrink → z-score →
@@ -24,7 +24,15 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from nfl_grades.db import pipeline_run, transaction
-from nfl_grades.grading import coverage, empirical_bayes, preview, progress, scoring, zscore
+from nfl_grades.grading import (
+    coverage,
+    empirical_bayes,
+    playing_time,
+    preview,
+    progress,
+    scoring,
+    zscore,
+)
 from nfl_grades.grading.era_tier import _era_tier_for_season
 from nfl_grades.grading.filters import lb_is_edge_sql
 from nfl_grades.grading.progress import COMPLETE, SeasonProgress
@@ -120,7 +128,10 @@ _FEATURES_SQL = text(f"""
         COALESCE(lb.yards_allowed, 0)        AS yards_allowed,
         COALESCE(lb.tds_allowed, 0)          AS tds_allowed,
         COALESCE(lb.ints, 0)                 AS ints,
-        COALESCE(lb.pbu, 0)                  AS pbu
+        COALESCE(lb.pbu, 0)                  AS pbu,
+        ds.run_stops,
+        ds.pass_stops,
+        ds.team_snaps
     FROM pfr_def_lb lb
     JOIN players p ON p.player_id = lb.player_id
     LEFT JOIN (
@@ -129,6 +140,7 @@ _FEATURES_SQL = text(f"""
         WHERE season = :season
         ORDER BY player_id, snaps_defense DESC
     ) ps ON ps.player_id = lb.player_id
+    LEFT JOIN defensive_stops ds ON ds.player_id = lb.player_id AND ds.season = lb.season
     WHERE lb.season = :season
       AND ps.position_played = 'LB'
       AND COALESCE(ps.snaps_defense, 0) >= :min_snaps
@@ -166,7 +178,9 @@ def extract_features(
     snaps = df["snaps_defense"].astype(float).clip(lower=1)
 
     df["tackle_rate"] = df["comb_tackles"] / snaps
-    df["tfl_rate"] = df["tfl"].fillna(0.0) / snaps
+    df["run_stop_rate"] = df["run_stops"].astype(float) / snaps
+    df["pass_stop_rate"] = df["pass_stops"].astype(float) / snaps
+    df["snap_share"] = playing_time.snap_share(snaps, df["team_snaps"])
     df["pressure_rate"] = df["pressures"] / snaps
 
     df["adj_yards_per_snap"] = coverage.adjusted_yards_per_snap(

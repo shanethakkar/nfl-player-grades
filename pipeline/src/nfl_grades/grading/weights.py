@@ -242,23 +242,24 @@ TE_V1_MIN_SNAPS_FOR_BLOCKING_LABEL: int = 200
 
 
 # ---------------------------------------------------------------------------
-# CB v2 (ADR-0018, ADR-0035)
+# CB v3 (ADR-0018, ADR-0035, ADR-0036)
 # ---------------------------------------------------------------------------
 # Coverage cost is measured per snap, not per target, so a corner who isn't
 # thrown at gets credit for it. Passes defended already count interceptions.
+# Tackles don't count: a corner piles them up by giving up catches.
 
 CB_COMPONENT_ADJ_YARDS_ALLOWED: str = "cb_adj_yards_allowed_per_snap"
 CB_COMPONENT_PASSES_DEFENDED: str = "cb_passes_defended_per_snap"
 CB_COMPONENT_TARGET_RATE: str = "cb_target_rate"
 CB_COMPONENT_MISSED_TACKLE_RATE: str = "cb_missed_tackle_rate"
-CB_COMPONENT_TACKLES_PER_SNAP: str = "cb_tackles_per_snap"
+CB_COMPONENT_SNAP_SHARE: str = "cb_snap_share"
 
 CB_V1_WEIGHTS: dict[str, float] = {
-    CB_COMPONENT_ADJ_YARDS_ALLOWED: -0.55,  # yards + 20/TD - 45/INT
-    CB_COMPONENT_PASSES_DEFENDED: 0.15,
-    CB_COMPONENT_TARGET_RATE: -0.10,  # targets per snap
+    CB_COMPONENT_ADJ_YARDS_ALLOWED: -0.45,  # yards + 20/TD - 45/INT
+    CB_COMPONENT_PASSES_DEFENDED: 0.20,
+    CB_COMPONENT_SNAP_SHARE: 0.20,
+    CB_COMPONENT_TARGET_RATE: -0.05,  # targets per snap
     CB_COMPONENT_MISSED_TACKLE_RATE: -0.10,
-    CB_COMPONENT_TACKLES_PER_SNAP: 0.10,
 }
 
 CB_V1_SHRINKAGE_K: dict[str, float] = {
@@ -266,7 +267,7 @@ CB_V1_SHRINKAGE_K: dict[str, float] = {
     CB_COMPONENT_PASSES_DEFENDED: 3745.0,
     CB_COMPONENT_TARGET_RATE: 869.0,
     CB_COMPONENT_MISSED_TACKLE_RATE: 224.0,
-    CB_COMPONENT_TACKLES_PER_SNAP: 771.0,
+    CB_COMPONENT_SNAP_SHARE: 117.0,
 }
 
 CB_V1_RAW_VALUE_COLS: dict[str, str] = {
@@ -274,7 +275,7 @@ CB_V1_RAW_VALUE_COLS: dict[str, str] = {
     CB_COMPONENT_PASSES_DEFENDED: "passes_defended_per_snap",
     CB_COMPONENT_TARGET_RATE: "target_rate",
     CB_COMPONENT_MISSED_TACKLE_RATE: "missed_tackle_rate",
-    CB_COMPONENT_TACKLES_PER_SNAP: "tackles_per_snap",
+    CB_COMPONENT_SNAP_SHARE: "snap_share",
 }
 
 CB_V1_SAMPLE_SIZE_COLS: dict[str, str] = {
@@ -282,7 +283,7 @@ CB_V1_SAMPLE_SIZE_COLS: dict[str, str] = {
     CB_COMPONENT_PASSES_DEFENDED: "snaps_defense",
     CB_COMPONENT_TARGET_RATE: "snaps_defense",
     CB_COMPONENT_MISSED_TACKLE_RATE: "tackle_attempts",
-    CB_COMPONENT_TACKLES_PER_SNAP: "snaps_defense",
+    CB_COMPONENT_SNAP_SHARE: "team_snaps",
 }
 
 CB_V1_MIN_TARGETS_TO_GRADE: int = 25
@@ -299,7 +300,7 @@ CB_V1_SLOT_HI: float = 0.65
 
 
 # ---------------------------------------------------------------------------
-# S v2 (ADR-0019, ADR-0035)
+# S v3 (ADR-0019, ADR-0035, ADR-0036)
 # ---------------------------------------------------------------------------
 # Safeties cover, tackle and blitz, so the Formula spreads out. Public data
 # can't see deep-zone range, which is the hardest part of the job.
@@ -308,16 +309,16 @@ S_COMPONENT_ADJ_YARDS_ALLOWED: str = "s_adj_yards_allowed_per_snap"
 S_COMPONENT_PASSES_DEFENDED: str = "s_passes_defended_per_snap"
 S_COMPONENT_MISSED_TACKLE_RATE: str = "s_missed_tackle_rate"
 S_COMPONENT_PRESSURE_RATE: str = "s_pressure_rate"
-S_COMPONENT_TACKLES_PER_SNAP: str = "s_tackles_per_snap"
-S_COMPONENT_TFL_RATE: str = "s_tfl_rate"
+S_COMPONENT_STOP_RATE: str = "s_stop_rate"
+S_COMPONENT_SNAP_SHARE: str = "s_snap_share"
 
 S_V1_WEIGHTS: dict[str, float] = {
-    S_COMPONENT_ADJ_YARDS_ALLOWED: -0.35,  # yards + 20/TD - 45/INT
+    S_COMPONENT_ADJ_YARDS_ALLOWED: -0.30,  # yards + 20/TD - 45/INT
+    S_COMPONENT_STOP_RATE: 0.15,  # tackles that cost the offense, per snap
     S_COMPONENT_PASSES_DEFENDED: 0.15,
-    S_COMPONENT_MISSED_TACKLE_RATE: -0.15,
     S_COMPONENT_PRESSURE_RATE: 0.15,
-    S_COMPONENT_TACKLES_PER_SNAP: 0.10,
-    S_COMPONENT_TFL_RATE: 0.10,
+    S_COMPONENT_SNAP_SHARE: 0.15,
+    S_COMPONENT_MISSED_TACKLE_RATE: -0.10,
 }
 
 S_V1_SHRINKAGE_K: dict[str, float] = {
@@ -325,8 +326,8 @@ S_V1_SHRINKAGE_K: dict[str, float] = {
     S_COMPONENT_PASSES_DEFENDED: 10641.0,
     S_COMPONENT_MISSED_TACKLE_RATE: 230.0,
     S_COMPONENT_PRESSURE_RATE: 436.0,
-    S_COMPONENT_TACKLES_PER_SNAP: 406.0,
-    S_COMPONENT_TFL_RATE: 929.0,
+    S_COMPONENT_STOP_RATE: 331.0,
+    S_COMPONENT_SNAP_SHARE: 69.0,
 }
 
 S_V1_RAW_VALUE_COLS: dict[str, str] = {
@@ -334,8 +335,8 @@ S_V1_RAW_VALUE_COLS: dict[str, str] = {
     S_COMPONENT_PASSES_DEFENDED: "passes_defended_per_snap",
     S_COMPONENT_MISSED_TACKLE_RATE: "missed_tackle_rate",
     S_COMPONENT_PRESSURE_RATE: "pressure_rate",
-    S_COMPONENT_TACKLES_PER_SNAP: "tackles_per_snap",
-    S_COMPONENT_TFL_RATE: "tfl_rate",
+    S_COMPONENT_STOP_RATE: "stop_rate",
+    S_COMPONENT_SNAP_SHARE: "snap_share",
 }
 
 S_V1_SAMPLE_SIZE_COLS: dict[str, str] = {
@@ -343,8 +344,8 @@ S_V1_SAMPLE_SIZE_COLS: dict[str, str] = {
     S_COMPONENT_PASSES_DEFENDED: "snaps_defense",
     S_COMPONENT_MISSED_TACKLE_RATE: "tackle_attempts",
     S_COMPONENT_PRESSURE_RATE: "snaps_defense",
-    S_COMPONENT_TACKLES_PER_SNAP: "snaps_defense",
-    S_COMPONENT_TFL_RATE: "snaps_defense",
+    S_COMPONENT_STOP_RATE: "snaps_defense",
+    S_COMPONENT_SNAP_SHARE: "team_snaps",
 }
 
 S_V1_MIN_SNAPS_TO_GRADE: int = 200
@@ -451,29 +452,35 @@ IDL_V1_CONFIDENCE_FULL_SNAPS: int = 700
 
 
 # ---------------------------------------------------------------------------
-# LB v2 (ADR-0022, ADR-0032, ADR-0035)
+# LB v3 (ADR-0022, ADR-0032, ADR-0035, ADR-0036)
 # ---------------------------------------------------------------------------
-# Off-ball linebackers: tackling, run stops, coverage and blitzing.
+# Off-ball linebackers: stops, coverage, blitzing and staying on the field.
 
 LB_COMPONENT_TACKLE_RATE: str = "lb_tackle_rate"
-LB_COMPONENT_TFL_RATE: str = "lb_tfl_rate"
+LB_COMPONENT_RUN_STOP_RATE: str = "lb_run_stop_rate"
+LB_COMPONENT_PASS_STOP_RATE: str = "lb_pass_stop_rate"
+LB_COMPONENT_SNAP_SHARE: str = "lb_snap_share"
 LB_COMPONENT_ADJ_YARDS_ALLOWED: str = "lb_adj_yards_allowed_per_snap"
 LB_COMPONENT_MISSED_TACKLE_RATE: str = "lb_missed_tackle_rate"
 LB_COMPONENT_PRESSURE_RATE: str = "lb_pressure_rate"
 LB_COMPONENT_PASSES_DEFENDED: str = "lb_passes_defended_per_snap"
 
 LB_V1_WEIGHTS: dict[str, float] = {
-    LB_COMPONENT_TACKLE_RATE: 0.25,  # tackles per snap
-    LB_COMPONENT_TFL_RATE: 0.20,
     LB_COMPONENT_ADJ_YARDS_ALLOWED: -0.20,  # yards + 20/TD - 45/INT
-    LB_COMPONENT_MISSED_TACKLE_RATE: -0.15,
-    LB_COMPONENT_PRESSURE_RATE: 0.15,
-    LB_COMPONENT_PASSES_DEFENDED: 0.05,
+    LB_COMPONENT_SNAP_SHARE: 0.20,
+    LB_COMPONENT_RUN_STOP_RATE: 0.15,  # tackles that cost the offense, per snap
+    LB_COMPONENT_PASSES_DEFENDED: 0.15,
+    LB_COMPONENT_PASS_STOP_RATE: 0.10,
+    LB_COMPONENT_TACKLE_RATE: 0.10,  # all tackles per snap
+    LB_COMPONENT_PRESSURE_RATE: 0.10,
+    LB_COMPONENT_MISSED_TACKLE_RATE: -0.10,
 }
 
 LB_V1_SHRINKAGE_K: dict[str, float] = {
     LB_COMPONENT_TACKLE_RATE: 350.0,
-    LB_COMPONENT_TFL_RATE: 1638.0,
+    LB_COMPONENT_RUN_STOP_RATE: 935.0,
+    LB_COMPONENT_PASS_STOP_RATE: 1284.0,
+    LB_COMPONENT_SNAP_SHARE: 94.0,
     LB_COMPONENT_ADJ_YARDS_ALLOWED: 1733.0,
     LB_COMPONENT_MISSED_TACKLE_RATE: 152.0,
     LB_COMPONENT_PRESSURE_RATE: 347.0,
@@ -482,7 +489,9 @@ LB_V1_SHRINKAGE_K: dict[str, float] = {
 
 LB_V1_RAW_VALUE_COLS: dict[str, str] = {
     LB_COMPONENT_TACKLE_RATE: "tackle_rate",
-    LB_COMPONENT_TFL_RATE: "tfl_rate",
+    LB_COMPONENT_RUN_STOP_RATE: "run_stop_rate",
+    LB_COMPONENT_PASS_STOP_RATE: "pass_stop_rate",
+    LB_COMPONENT_SNAP_SHARE: "snap_share",
     LB_COMPONENT_ADJ_YARDS_ALLOWED: "adj_yards_per_snap",
     LB_COMPONENT_MISSED_TACKLE_RATE: "missed_tackle_rate",
     LB_COMPONENT_PRESSURE_RATE: "pressure_rate",
@@ -491,7 +500,9 @@ LB_V1_RAW_VALUE_COLS: dict[str, str] = {
 
 LB_V1_SAMPLE_SIZE_COLS: dict[str, str] = {
     LB_COMPONENT_TACKLE_RATE: "snaps_defense",
-    LB_COMPONENT_TFL_RATE: "snaps_defense",
+    LB_COMPONENT_RUN_STOP_RATE: "snaps_defense",
+    LB_COMPONENT_PASS_STOP_RATE: "snaps_defense",
+    LB_COMPONENT_SNAP_SHARE: "team_snaps",
     LB_COMPONENT_ADJ_YARDS_ALLOWED: "snaps_defense",
     LB_COMPONENT_MISSED_TACKLE_RATE: "tackle_attempts",
     LB_COMPONENT_PRESSURE_RATE: "snaps_defense",

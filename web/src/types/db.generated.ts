@@ -28,6 +28,14 @@ export type DefensivePlayerSeasonStatsRow = {
   def_tds: number | null;
 };
 
+export type DefensiveStopsRow = {
+  player_id: number;
+  season: number;
+  run_stops: number;
+  pass_stops: number;
+  team_snaps: number;
+};
+
 export type DepthChartsRow = {
   team_id: number;
   season: number;
@@ -379,6 +387,23 @@ export type SchemaMigrationsRow = {
   filename: string;
   sha256: string;
   applied_at: string;
+};
+
+export type ScratchBeforeRow = {
+  player_id: number | null;
+  season: number | null;
+  position: string | null;
+  g: number | null;
+  z: number | null;
+  q: boolean | null;
+};
+
+export type ScratchRatingRow = {
+  player_id: number | null;
+  season: number | null;
+  position: string | null;
+  rating: number | null;
+  ranked: boolean | null;
 };
 
 export type SeasonGradesRow = {

@@ -7,7 +7,13 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from nfl_grades.grading.validity import compute_validity, label_pro_bowl, position_group
+from nfl_grades.grading.validity import (
+    compute_validity,
+    label_pro_bowl,
+    load_all_pro_selections,
+    outgrade_rate,
+    position_group,
+)
 
 
 def _grades(rows: list[tuple[str, int, str, str, float]]) -> pd.DataFrame:
@@ -147,3 +153,30 @@ class TestComputeValidity:
         assert result.n_pro_bowls == 2
         assert result.pearson_r == pytest.approx(expected)
         assert result.seasons_covered == "2019-2019"
+
+
+class TestOutgradeRate:
+    def test_compares_only_within_a_season_and_counts_ties_as_half(self) -> None:
+        panel = pd.DataFrame(
+            {
+                "season": [2019, 2019, 2019, 2020, 2020],
+                "composite_grade": [90.0, 80.0, 90.0, 60.0, 50.0],
+                "pro_bowl": [1, 0, 0, 1, 0],
+            }
+        )
+        # 2019: beats one, ties one (0.75). 2020: beats the only other (1.0).
+        assert outgrade_rate(panel) == pytest.approx(0.875)
+
+    def test_is_nan_without_an_honored_player(self) -> None:
+        panel = pd.DataFrame({"season": [2019], "composite_grade": [90.0], "pro_bowl": [0]})
+        assert outgrade_rate(panel) != outgrade_rate(panel)
+
+
+class TestAllProSelections:
+    def test_every_season_has_one_first_team_kicker_punter_and_tight_end(self) -> None:
+        first = load_all_pro_selections().query("team == 1")
+        counts = first.groupby(["season", "position"]).size().unstack(fill_value=0)
+        assert (counts[["QB", "K", "P", "TE"]] == 1).all().all()
+
+    def test_every_slot_maps_to_a_graded_group(self) -> None:
+        assert load_all_pro_selections()["position"].map(position_group).notna().all()
