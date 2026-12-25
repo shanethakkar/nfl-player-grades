@@ -20,7 +20,13 @@ const signed = (d: number): Format => (v) =>
   `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}`;
 
 /** A familiar box-score stat. */
-export type BoxStat = { key: string; label: string; format: Format };
+export type BoxStat = {
+  key: string;
+  label: string;
+  /** For phones, where the full label is wider than its numbers. */
+  short?: string;
+  format: Format;
+};
 
 const PASSING: BoxStat[] = [
   { key: "yards", label: "Yards", format: int },
@@ -43,12 +49,12 @@ const FRONT: BoxStat[] = [
   { key: "sacks", label: "Sacks", format: half },
   { key: "qb_hits", label: "QB hits", format: int },
   { key: "tfl", label: "TFL", format: half },
-  { key: "tackles", label: "Tackles", format: int },
+  { key: "tackles", label: "Tackles", short: "Tkl", format: int },
 ];
 const SECONDARY: BoxStat[] = [
   { key: "interceptions", label: "INT", format: int },
-  { key: "pass_defended", label: "Passes def.", format: int },
-  { key: "tackles", label: "Tackles", format: int },
+  { key: "pass_defended", label: "Passes def.", short: "PD", format: int },
+  { key: "tackles", label: "Tackles", short: "Tkl", format: int },
 ];
 
 export type PositionInfo = {
@@ -72,7 +78,7 @@ export const POSITIONS: PositionInfo[] = [
     key: "OL", tab: "OL", one: "offensive line", many: "Offensive lines", side: "Offense", minimum: "a full team season",
     box: [
       { key: "sacks_allowed", label: "Sacks allowed", format: int },
-      { key: "ypc", label: "Team per carry", format: one },
+      { key: "ypc", label: "Team per carry", short: "Per carry", format: one },
     ],
   },
   { key: "EDGE", tab: "EDGE", one: "edge rusher", many: "Edge rushers", side: "Defense", box: FRONT, minimum: "400 snaps" },
@@ -80,10 +86,10 @@ export const POSITIONS: PositionInfo[] = [
   {
     key: "LB", tab: "LB", one: "linebacker", many: "Linebackers", side: "Defense", minimum: "600 snaps",
     box: [
-      { key: "tackles", label: "Tackles", format: int },
+      { key: "tackles", label: "Tackles", short: "Tkl", format: int },
       { key: "tfl", label: "TFL", format: half },
       { key: "sacks", label: "Sacks", format: half },
-      { key: "pass_defended", label: "Passes def.", format: int },
+      { key: "pass_defended", label: "Passes def.", short: "PD", format: int },
     ],
   },
   { key: "CB", tab: "CB", one: "cornerback", many: "Cornerbacks", side: "Defense", box: SECONDARY, minimum: "30 targets" },
@@ -120,7 +126,7 @@ export function position(key: string): PositionInfo {
 }
 
 /** A stat that goes into the grade. `short` is its table heading. */
-export type Component = { label: string; short: string; about: string; format: Format };
+export type Component = { label: string; short: string; phone?: string; about: string; format: Format };
 
 const RUSH_VALUE = "How much his team's expected points rose or fell on each run, adjusted for the defense.";
 const MISSED = "Share of tackle tries he missed. Lower is better.";
@@ -145,13 +151,13 @@ export const COMPONENTS: Record<string, Component> = {
   wr_success_rate_per_target: { label: "Consistency", short: "Success", format: pct(1), about: "Share of his targets that left the offense better off, adjusted for the defense." },
   wr_rec_epa_per_target: { label: "Value per target", short: "EPA / target", format: signed(2), about: "Expected points added when he's thrown to, adjusted for the defense." },
   wr_yac_over_expected_per_rec: { label: "Yards after the catch", short: "YAC +/−", format: signed(1), about: "Yards gained after each catch compared with what's expected." },
-  wr_separation: { label: "Getting open", short: "Separation", format: one, about: "Average yards to the nearest defender when the ball arrives." },
+  wr_separation: { label: "Getting open", short: "Separation", phone: "Sep.", format: one, about: "Average yards to the nearest defender when the ball arrives." },
 
   te_target_earn_rate: { label: "Earning targets", short: "Target share", format: pct(1), about: "Share of his team's passes thrown his way in games he played." },
   te_rec_epa_per_target: { label: "Value per target", short: "EPA / target", format: signed(2), about: "Expected points added when he's thrown to, adjusted for the defense." },
   te_yac_over_expected_per_rec: { label: "Yards after the catch", short: "YAC +/−", format: signed(1), about: "Yards gained after each catch compared with what's expected." },
   te_success_rate_per_target: { label: "Consistency", short: "Success", format: pct(1), about: "Share of his targets that left the offense better off, adjusted for the defense." },
-  te_separation: { label: "Getting open", short: "Separation", format: one, about: "Average yards to the nearest defender when the ball arrives." },
+  te_separation: { label: "Getting open", short: "Separation", phone: "Sep.", format: one, about: "Average yards to the nearest defender when the ball arrives." },
   te_drop_rate: { label: "Drops", short: "Drops", format: pct(1), about: "Share of catchable passes he dropped. Lower is better." },
 
   ol_yards_before_contact_per_carry: { label: "Run blocking", short: "Before contact", format: two, about: "Yards their runners get per carry before anyone touches them." },
