@@ -5,21 +5,22 @@ import { ImageResponse } from "next/og";
 import sharp from "sharp";
 
 import { getLeaders } from "@/lib/data/home";
-import { getSeasons } from "@/lib/data/seasons";
+import { getDefaultView, getSeasons } from "@/lib/data/seasons";
 import { fmtGrade, gradeHex } from "@/lib/grade";
 import { position } from "@/lib/positions";
 import { tileColor } from "@/lib/teams";
 
-export const alt = "NFL Player Grades: an overall grade for every NFL player";
+export const alt = "NFL Player Grades: a grade for every NFL player";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const dynamic = "force-static";
 
 /** The picture shown when a page is shared: the top player at six positions. */
 export default async function Image() {
-  const [season] = await getSeasons();
+  const [[season], view] = await Promise.all([getSeasons(), getDefaultView()]);
+  const by = view === "overall" ? "rating" : "grade";
   const [leaders, font, display, logo] = await Promise.all([
-    getLeaders(season, 3),
+    getLeaders(season, 3, by),
     readFile(join(process.cwd(), "src/fonts/Archivo-SemiBold.woff")),
     readFile(join(process.cwd(), "src/fonts/Archivo-Display.woff")),
     sharp(join(process.cwd(), "public/logo.svg"), { density: 72 * 12 }).resize(180, 132, { kernel: "nearest" }).png().toBuffer(),
@@ -76,7 +77,7 @@ export default async function Image() {
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 16px" }}>
               <span style={{ fontSize: 26, color: "#b3b3af" }}>{position(p.position).tab}</span>
-              <span style={{ fontSize: 48, color: gradeHex(p.rating!) }}>{fmtGrade(p.rating)}</span>
+              <span style={{ fontSize: 48, color: gradeHex(p[by]!) }}>{fmtGrade(p[by])}</span>
             </div>
           </div>
         ))}

@@ -6,7 +6,7 @@ import { Portrait } from "@/components/Portrait";
 import { SearchBox } from "@/components/SearchBox";
 import { TeamLogo } from "@/components/TeamLogo";
 import { getLeaders, getMovers, type Mover } from "@/lib/data/home";
-import { getSeasons } from "@/lib/data/seasons";
+import { getDefaultView, getSeasons } from "@/lib/data/seasons";
 import { getTeamBoard } from "@/lib/data/team";
 import { fmtGrade } from "@/lib/grade";
 import { boardHref, teamHref } from "@/lib/paths";
@@ -16,11 +16,12 @@ import { initial, lastName } from "@/lib/names";
 import { nickname } from "@/lib/teams";
 
 export default async function HomePage() {
-  const [season] = await getSeasons();
+  const [[season], view] = await Promise.all([getSeasons(), getDefaultView()]);
+  const by = view === "overall" ? "rating" : "grade";
   const [leaders, movers, teams] = await Promise.all([
-    getLeaders(season, 5),
+    getLeaders(season, 5, by),
     getMovers(season, 5),
-    getTeamBoard(season).then((rows) => rows.toSorted((a, b) => b.rating - a.rating)),
+    getTeamBoard(season).then((rows) => rows.toSorted((a, b) => b[by] - a[by])),
   ]);
   const cast = leaders.filter((l) => !["OL", "K", "P"].includes(l.position));
 
@@ -49,7 +50,7 @@ export default async function HomePage() {
                 />
                 <span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 p-2.5 sm:p-3.5">
                   <span className="text-[13px] leading-tight text-soft">{position(key).tab}</span>
-                  <Grade value={p.rating} className="text-[22px] sm:row-span-2 sm:text-[32px]" />
+                  <Grade value={p[by]} className="text-[22px] sm:row-span-2 sm:text-[32px]" />
                   <span className="truncate font-medium leading-snug max-sm:col-span-2 max-sm:mt-1">
                     <span className="max-sm:hidden lg:max-xl:hidden">{p.name.length > 14 ? initial(p.name) : p.name}</span>
                     <span className="text-[14px] sm:max-lg:hidden xl:hidden">{lastName(p.name)}</span>
@@ -63,7 +64,7 @@ export default async function HomePage() {
 
       <section className="mt-24 sm:mt-32">
         <div className="flex flex-wrap items-end justify-between gap-5">
-          <h2 className="h2">Best overall at each position</h2>
+          <h2 className="h2">{view === "overall" ? "Best overall at each position" : `Best at each position in ${season}`}</h2>
           <MoreLink href="/players">Top 100 players</MoreLink>
         </div>
         <ul className="mt-10 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
@@ -75,7 +76,7 @@ export default async function HomePage() {
               >
                 <h3 className="text-[18px] font-semibold">
                   {position(key).many}
-                  {key === "OL" && <span className="font-normal text-soft"> {season}</span>}
+                  {key === "OL" && view === "overall" && <span className="font-normal text-soft"> {season}</span>}
                 </h3>
                 <span className="text-[15px] text-soft underline decoration-white/25 underline-offset-4 group-hover:text-ink">
                   All
@@ -94,7 +95,7 @@ export default async function HomePage() {
                           <span className="ml-2 text-[14px] text-dim">{p.team}</span>
                         )}
                       </span>
-                      <Grade value={p.rating ?? p.grade} className="text-[19px]" />
+                      <Grade value={p[by] ?? p.grade} className="text-[19px]" />
                     </Link>
                   </li>
                 ))}
@@ -132,7 +133,7 @@ export default async function HomePage() {
                       {record(t)}
                     </span>
                   </span>
-                  <Grade value={t.rating} className="text-[24px] sm:text-[28px]" />
+                  <Grade value={t[by]} className="text-[24px] sm:text-[28px]" />
                 </Link>
               </li>
             ))}

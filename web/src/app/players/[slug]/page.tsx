@@ -132,7 +132,7 @@ export default async function PlayerPage({ params }: Props) {
         <section className="mt-16 sm:mt-24">
           <div className="flex flex-wrap items-end justify-between gap-5">
             <h2 className="h2">Where he ranks</h2>
-            <MoreLink href={boardHref(now.position)}>All {info.many.toLowerCase()}</MoreLink>
+            <MoreLink href={boardHref(now.position, "overall")}>All {info.many.toLowerCase()}</MoreLink>
           </div>
           <ol className="mt-6">
             {near.map((r) => {

@@ -12,7 +12,7 @@ export const dynamic = "force-static";
  */
 export async function GET() {
   const [season] = await getSeasons();
-  const [throughWeek, leaders] = await Promise.all([getThroughWeek(season), getLeaders(season, 4)]);
+  const [throughWeek, leaders] = await Promise.all([getThroughWeek(season), getLeaders(season, 4, "rating")]);
   return NextResponse.json({
     season,
     throughWeek,

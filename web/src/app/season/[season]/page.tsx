@@ -14,5 +14,5 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function Page({ params }: Props) {
-  return <BoardPage positionKey={null} season={Number((await params).season)} />;
+  return <BoardPage positionKey={null} view={Number((await params).season)} />;
 }

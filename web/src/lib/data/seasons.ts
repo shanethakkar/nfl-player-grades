@@ -1,5 +1,6 @@
 import { memoizeForBuild } from "@/lib/build-memo";
 import { sql } from "@/lib/db";
+import type { View } from "@/lib/paths";
 
 /** Seasons with player grades, newest first. */
 export const getSeasons = memoizeForBuild(async (): Promise<number[]> => {
@@ -30,3 +31,13 @@ export const getThroughWeek = memoizeForBuild(async (season: number): Promise<nu
   `;
   return rows[0]?.week == null ? null : Number(rows[0].week);
 });
+
+/** Halfway through the season. Before this, one season is too little to rank players on. */
+const ENOUGH_WEEKS = 9;
+
+/** What lists open on: this season's grades once there are enough games behind them, Overall until then. */
+export async function getDefaultView(): Promise<View> {
+  const [latest] = await getSeasons();
+  const week = await getThroughWeek(latest);
+  return week === null || week >= ENOUGH_WEEKS ? latest : "overall";
+}

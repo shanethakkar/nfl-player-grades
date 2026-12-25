@@ -3,29 +3,32 @@ import { notFound } from "next/navigation";
 
 import { SelectNav } from "@/components/SelectNav";
 import { TeamTable } from "@/components/TeamTable";
-import { getThroughWeek } from "@/lib/data/seasons";
+import { getDefaultView, getThroughWeek } from "@/lib/data/seasons";
 import { getTeamBoard, getTeamSeasons } from "@/lib/data/team";
 import { getBreakdowns } from "@/lib/data/team-why";
-import { teamsHref } from "@/lib/paths";
+import { teamsHref, type View } from "@/lib/paths";
 import { progress } from "@/lib/season";
 
-export async function teamsMetadata(season?: number): Promise<Metadata> {
-  const year = season ?? (await getTeamSeasons())[0];
+export async function teamsMetadata(view?: View): Promise<Metadata> {
+  const standard = await getDefaultView();
+  const shown = view ?? standard;
+  const season = shown === "overall" ? undefined : shown;
   return {
-    title: season ? `Teams, ${year}` : "Teams",
+    title: season ? `Teams, ${season}` : "Teams overall",
     description: season
-      ? `All 32 NFL teams graded on offense, defense and special teams for ${year}.`
+      ? `All 32 NFL teams graded on offense, defense and special teams for ${season}.`
       : "All 32 NFL teams ranked by how good they are right now.",
-    alternates: { canonical: teamsHref(season) },
+    alternates: { canonical: teamsHref(shown === standard ? undefined : shown) },
   };
 }
 
-/** All 32 teams. Without a season it ranks by Overall; with one, by that season's grade. */
-export async function TeamsPage({ season }: { season?: number }) {
-  const seasons = await getTeamSeasons();
+/** All 32 teams. Without a view it opens on the default one. */
+export async function TeamsPage({ view }: { view?: View }) {
+  const [seasons, standard] = await Promise.all([getTeamSeasons(), getDefaultView()]);
   const latest = seasons[0];
-  const by = season === undefined ? "rating" : "grade";
-  const year = season ?? latest;
+  const shown = view ?? standard;
+  const by = shown === "overall" ? "rating" : "grade";
+  const year = shown === "overall" ? latest : shown;
   if (!seasons.includes(year)) notFound();
   const [rows, week, why] = await Promise.all([
     getTeamBoard(year),
@@ -40,9 +43,9 @@ export async function TeamsPage({ season }: { season?: number }) {
           <span className="text-soft">{progress(week)}</span>
           <SelectNav
             label="Ranked by"
-            value={teamsHref(season)}
+            value={teamsHref(shown)}
             options={[
-              { value: teamsHref(), label: "Overall" },
+              { value: teamsHref("overall"), label: "Overall" },
               ...seasons.map((y) => ({ value: teamsHref(y), label: String(y) })),
             ]}
           />

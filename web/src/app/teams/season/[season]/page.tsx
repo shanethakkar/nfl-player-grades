@@ -14,5 +14,5 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function Page({ params }: Props) {
-  return <TeamsPage season={Number((await params).season)} />;
+  return <TeamsPage view={Number((await params).season)} />;
 }

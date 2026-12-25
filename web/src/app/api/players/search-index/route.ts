@@ -14,7 +14,7 @@ export async function GET() {
     team: t.abbr,
     portrait: null,
     position: "Team",
-    rating: null,
+    grade: null,
   }));
   return NextResponse.json([...teamHits, ...players]);
 }

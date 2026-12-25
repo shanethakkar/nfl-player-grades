@@ -165,7 +165,7 @@ export function SearchBox({
                     {[hit.position, hit.team].filter(Boolean).join(", ")}
                   </span>
                 </span>
-                {hit.rating != null && <Grade value={hit.rating} className="text-[20px]" />}
+                {hit.grade != null && <Grade value={hit.grade} className="text-[20px]" />}
               </li>
             ))}
           </ul>

@@ -18,6 +18,7 @@ specific choice, each section links out to the relevant ADR.
 - **Two numbers:** a *season grade* says how a player played that year. The
   *Rating* estimates how good he is from up to four seasons
   ([ADR-0034](adr/0034-rating-and-scale.md)). The site calls it Overall.
+  Lists open on the season grade from week 9 on, and on Overall before that.
 
 ## Position tiers
 

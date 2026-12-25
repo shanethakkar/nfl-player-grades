@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { href: "/players", label: "Players", match: /^\/(players|position|season)/ },
+  { href: "/players", label: "Players", match: /^\/(players|position|season|overall)/ },
   { href: "/teams", label: "Teams", match: /^\/teams/ },
   { href: "/methodology", label: "How it works", match: /^\/methodology/ },
 ] as const;

@@ -1,18 +1,18 @@
 import Link from "next/link";
 
-import { boardHref } from "@/lib/paths";
+import { boardHref, type View } from "@/lib/paths";
 import { POSITIONS } from "@/lib/positions";
 
 import { ScrollIntoRow } from "./ScrollIntoRow";
 
-/** Links to every leaderboard: Overall, or one season. `current` null is all positions. */
+/** Links to every leaderboard, keeping the view. `current` null is all positions. */
 export function PositionTabs({
   current,
-  season,
+  view,
   available,
 }: {
   current: string | null;
-  season: number | undefined;
+  view: View | undefined;
   available: string[];
 }) {
   const tabs = [
@@ -28,7 +28,7 @@ export function PositionTabs({
       {tabs.map((t) => (
         <Link
           key={t.tab}
-          href={boardHref(t.key, season)}
+          href={boardHref(t.key, view)}
           aria-label={t.key ? `${t.tab}, ${t.name}` : t.name}
           aria-current={t.key === current ? "page" : undefined}
           className="control min-w-11 shrink-0 px-4"

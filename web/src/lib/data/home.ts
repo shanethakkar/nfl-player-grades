@@ -7,10 +7,10 @@ import { type Person, toPerson } from "./people";
 
 export type Leader = BoardRow & { position: string };
 
-/** Best Overall at every position, in the site's position order. */
+/** The best at every position by `by`, in the site's position order. */
 export const getLeaders = memoizeForBuild(
-  async (season: number, count: number): Promise<{ position: string; players: BoardRow[] }[]> => {
-    const boards = await Promise.all(POSITIONS.map((p) => getBoard(season, p.key, "rating")));
+  async (season: number, count: number, by: RankBy): Promise<{ position: string; players: BoardRow[] }[]> => {
+    const boards = await Promise.all(POSITIONS.map((p) => getBoard(season, p.key, by)));
     return POSITIONS.map((p, i) => ({
       position: p.key as string,
       players: boards[i].filter((r) => r.ranked).slice(0, count),

@@ -16,5 +16,5 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function Page({ params }: Props) {
   const { season, position } = await params;
-  return <BoardPage positionKey={position} season={Number(season)} />;
+  return <BoardPage positionKey={position} view={Number(season)} />;
 }

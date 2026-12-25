@@ -6,6 +6,7 @@ import { direction } from "@/lib/scale";
 import { type StatValue, toStats } from "./board";
 import { toBox } from "./box";
 import { num, type Person, portraitFor, teamOf } from "./people";
+import { getDefaultView } from "./seasons";
 
 export type PlayerSeason = {
   season: number;
@@ -180,15 +181,18 @@ export type SearchHit = {
   team: string | null;
   portrait: string | null;
   position: string;
-  rating: number | null;
+  /** What lists open on: this season's grade or Overall. */
+  grade: number | null;
 };
 
 /** Every player with a page: current players first, best Rating first. */
 export const getSearchIndex = memoizeForBuild(async (): Promise<SearchHit[]> => {
+  const by = (await getDefaultView()) === "overall" ? "rating" : "grade";
   const rows = await sql`
     SELECT * FROM (
       SELECT DISTINCT ON (p.player_id)
              p.full_name, p.slug, p.gsis_id, sg.position, sg.season, r.rating,
+             CASE WHEN sg.qualified THEN sg.composite_grade END AS grade,
              ${teamOf()} AS team
       FROM season_grades sg
       JOIN players p ON p.player_id = sg.player_id
@@ -205,7 +209,7 @@ export const getSearchIndex = memoizeForBuild(async (): Promise<SearchHit[]> => 
     team: r.team,
     portrait: portraitFor(r.gsis_id, r.team),
     position: position(r.position).tab,
-    // An old rating isn't comparable with today's, so only show current ones.
-    rating: r.season === newest && r.rating != null ? Math.round(r.rating) : null,
+    // An old grade isn't comparable with today's, so only show current ones.
+    grade: r.season === newest && r[by] != null ? Math.round(r[by]) : null,
   }));
 });
