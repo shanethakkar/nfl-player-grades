@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Field } from "@/components/Field";
-import { Grade } from "@/components/Grade";
+import { Grade, RangeBar } from "@/components/Grade";
 import { Roster } from "@/components/Roster";
 import { SelectNav } from "@/components/SelectNav";
 import { TeamLogo } from "@/components/TeamLogo";
@@ -29,6 +29,7 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
   const [teams, seasons] = await Promise.all([getTeams(), getTeamSeasons()]);
   const latest = seasons[0];
   const year = season ?? latest;
+  const current = year === latest;
   const team = (await getTeamBoard(year)).find((t) => t.abbr === abbr);
   if (!team || !seasons.includes(year)) notFound();
 
@@ -39,9 +40,10 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
     getThroughWeek(year),
     getTeamBoard(year),
   ]);
-  const place = (key: "offense" | "defense" | "specialTeams") =>
+  const place = (key: "rating" | "grade" | "offense" | "defense" | "specialTeams") =>
     1 + board.filter((t) => (t[key] ?? 0) > (team[key] ?? 0)).length;
   const phases = [
+    ...(current ? [{ label: "Season", grade: team.grade, rank: place("grade") }] : []),
     { label: "Offense", grade: team.offense, rank: place("offense") },
     { label: "Defense", grade: team.defense, rank: place("defense") },
     ...(team.specialTeams == null
@@ -78,19 +80,30 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
 
       <section className="mt-12 grid gap-x-14 gap-y-10 sm:mt-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div>
-          <h2 className="text-[18px] font-semibold">
-            {year} grade <span className="font-normal text-soft">{progress(week).toLowerCase()}</span>
-          </h2>
+          <h2 className="text-[18px] font-semibold">{current ? "Overall" : `${year} grade`}</h2>
           <div className="mt-2 flex items-end gap-5">
-            <Grade value={team.overall} className="text-[104px] sm:text-[132px]" />
+            <Grade
+              value={current ? team.rating : team.grade}
+              className="text-[104px] sm:text-[132px]"
+            />
             <p className="pb-3 text-soft">
               <span className="block text-[24px] font-semibold leading-tight text-ink">
-                {ordinal(team.rank)}
+                {ordinal(place(current ? "rating" : "grade"))}
               </span>
               of {board.length} teams
             </p>
           </div>
-          <dl className="mt-8 grid grid-cols-3 gap-4 border-t border-line pt-5">
+          {current && (
+            <div className="mb-14 mt-5">
+              <RangeBar rating={team.rating} low={team.low} high={team.high} thick />
+            </div>
+          )}
+          {current && (
+            <h2 className="text-[18px] font-semibold">
+              {year} grades <span className="font-normal text-soft">{progress(week).toLowerCase()}</span>
+            </h2>
+          )}
+          <dl className={`flex justify-between gap-4 border-t border-line pt-5 ${current ? "mt-3" : "mt-8 max-w-[420px]"}`}>
             {phases.map((p) => (
               <div key={p.label}>
                 <dt className="text-soft">{p.label}</dt>

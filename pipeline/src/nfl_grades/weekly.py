@@ -139,9 +139,10 @@ def ingest_stages(season: int) -> list[Stage]:
 
 
 def grade_season(season: int) -> None:
-    """Every grade for a season in one transaction: positions, OL, teams and
-    team context (2018+, when defense starts), then the multi-season Rating."""
+    """Every grade for a season in one transaction: positions, OL, teams
+    (2018+, when defense starts), then every player's multi-season Rating."""
     from nfl_grades.career import run as rating_run
+    from nfl_grades.career import team_run as team_rating_run
     from nfl_grades.grading import run as grading_run
     from nfl_grades.grading import team, team_context
 
@@ -153,6 +154,7 @@ def grade_season(season: int) -> None:
         if season >= TEAM_GRADES_MIN_SEASON:
             team.run(season, conn=conn)
             team_context.run(season, conn=conn)
+            team_rating_run.run(season, conn=conn)
         rating_run.run(season, conn=conn)
 
 

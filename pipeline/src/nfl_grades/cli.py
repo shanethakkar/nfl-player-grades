@@ -476,11 +476,15 @@ def grade_teams(season: int) -> None:
 @main.command()
 @click.option("--season", type=int, required=True)
 def rate(season: int) -> None:
-    """Compute the multi-season Rating from grades already written (ADR-0034)."""
+    """Compute player and team Overalls from what is already ingested (ADR-0034, 0039)."""
     from .career import run as rating_run
+    from .career import team_run
 
     result = rating_run.run(season=season)
-    click.echo(f"season={result.season} ratings={result.ratings_written}")
+    teams = team_run.run(season)
+    click.echo(
+        f"season={season} ratings={result.ratings_written} teams={teams.ratings_written}"
+    )
 
 
 @main.command()

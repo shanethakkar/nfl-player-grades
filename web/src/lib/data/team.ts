@@ -12,12 +12,15 @@ export type Team = {
 };
 
 export type TeamRow = Team & {
-  overall: number;
+  /** How good the team is right now, with its likely range. */
+  rating: number;
+  low: number;
+  high: number;
+  /** How it did this season, and the parts of that. */
+  grade: number;
   offense: number;
   defense: number;
-  /** Null early in a season, before any kicker or punter qualifies. */
   specialTeams: number | null;
-  rank: number;
   wins: number;
   losses: number;
   ties: number;
@@ -54,28 +57,31 @@ export const getTeamSeasons = memoizeForBuild(async (): Promise<number[]> => {
   return rows.map((r) => Number(r.season));
 });
 
-/** All 32 teams for a season, best Overall first. */
+/** All 32 teams for a season, best grade first. */
 export const getTeamBoard = memoizeForBuild(async (season: number): Promise<TeamRow[]> => {
   const rows = await sql`
     SELECT t.*, g.overall_grade, g.offense_grade, g.defense_grade, g.st_grade,
-           s.wins, s.losses, s.ties, s.point_diff
+           r.rating, r.rating_low, r.rating_high, s.wins, s.losses, s.ties, s.point_diff
     FROM team_grades g
     JOIN teams t USING (team_id)
+    JOIN team_ratings r USING (team_id, season)
     LEFT JOIN team_season_records s USING (team_id, season)
     WHERE g.season = ${season}
     ORDER BY g.overall_grade DESC
   `;
-  return rows.map((r, i) => ({
+  return rows.map((r) => ({
     id: Number(r.team_id),
     abbr: r.abbr,
     name: r.name,
     conference: r.conference,
     division: r.division,
-    overall: Number(r.overall_grade),
+    rating: Number(r.rating),
+    low: Number(r.rating_low),
+    high: Number(r.rating_high),
+    grade: Number(r.overall_grade),
     offense: Number(r.offense_grade),
     defense: Number(r.defense_grade),
     specialTeams: num(r.st_grade),
-    rank: i + 1,
     wins: Number(r.wins ?? 0),
     losses: Number(r.losses ?? 0),
     ties: Number(r.ties ?? 0),
@@ -128,24 +134,6 @@ export const getRoster = memoizeForBuild(
       snaps: ["K", "P", "LS"].includes(r.position) ? Number(r.snaps_special ?? 0) : Number(r.snaps ?? 0),
       grade: num(r.composite_grade),
       ranked: r.ranked,
-    }));
-  },
-);
-
-/** One team's Overall by season, oldest first. */
-export const getTeamHistory = memoizeForBuild(
-  async (teamId: number): Promise<{ season: number; overall: number; rank: number }[]> => {
-    const rows = await sql`
-      SELECT season, overall_grade, rank FROM (
-        SELECT team_id, season, overall_grade,
-               rank() OVER (PARTITION BY season ORDER BY overall_grade DESC) AS rank
-        FROM team_grades
-      ) x WHERE team_id = ${teamId} ORDER BY season
-    `;
-    return rows.map((r) => ({
-      season: Number(r.season),
-      overall: Number(r.overall_grade),
-      rank: Number(r.rank),
     }));
   },
 );

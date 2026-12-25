@@ -74,7 +74,7 @@ export default function MethodologyPage() {
       <Section title="Team grades">
         <Text>
           <p>
-            Teams are graded on what they did, not on their players&rsquo; grades. Offense and defense each
+            A season grade says what a team did that year. It isn&rsquo;t built from its players&rsquo; grades. Offense and defense each
             average two numbers, both adjusted for opponents: expected points per play, and success rate, the
             share of plays that improved a team&rsquo;s chance to score.
           </p>
@@ -84,9 +84,15 @@ export default function MethodologyPage() {
             easier to follow.
           </p>
           <p>
-            Special teams counts every kick, punt and return. Overall is 55% offense, 35% defense and 10%
-            special teams. The grades by position on each team page come from its players and don&rsquo;t feed
+            Special teams counts every kick, punt and return. The season grade is 55% offense, 35% defense
+            and 10% special teams. The grades by position on each team page come from its players and don&rsquo;t feed
             into the team grade.
+          </p>
+          <p>
+            A team&rsquo;s overall says how good it is right now. It starts from last season, leans on this season
+            more as games are played, and adjusts for the current quarterback when he isn&rsquo;t the one who
+            played those games. It comes with a likely range, like a player&rsquo;s. Tested on games from 2023 to
+            2026, it picked 66% of winners. The betting line picked 68%.
           </p>
         </Text>
       </Section>

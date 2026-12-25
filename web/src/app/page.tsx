@@ -20,7 +20,7 @@ export default async function HomePage() {
   const [leaders, movers, teams] = await Promise.all([
     getLeaders(season, 5),
     getMovers(season, 5),
-    getTeamBoard(season),
+    getTeamBoard(season).then((rows) => rows.toSorted((a, b) => b.rating - a.rating)),
   ]);
   const cast = leaders.filter((l) => !["OL", "K", "P"].includes(l.position));
 
@@ -115,7 +115,7 @@ export default async function HomePage() {
       {teams.length > 0 && (
         <section className="mt-24 sm:mt-32">
           <div className="flex flex-wrap items-end justify-between gap-5">
-            <h2 className="h2">Top teams of {season}</h2>
+            <h2 className="h2">Top teams</h2>
             <MoreLink href="/teams">All 32 teams</MoreLink>
           </div>
           <ol className="mt-8 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
@@ -132,7 +132,7 @@ export default async function HomePage() {
                       {record(t)}
                     </span>
                   </span>
-                  <Grade value={t.overall} className="text-[24px] sm:text-[28px]" />
+                  <Grade value={t.rating} className="text-[24px] sm:text-[28px]" />
                 </Link>
               </li>
             ))}

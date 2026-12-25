@@ -164,10 +164,18 @@ results, not on their players' grades:
 - **Offense and defense:** expected points per play and success rate, equally
   weighted. Both are adjusted for opponents and count every run and pass.
 - **Special teams:** expected points per game from kicks, punts and returns.
-- **Overall:** 55% offense, 35% defense, 10% special teams.
+- **Season grade:** 55% offense, 35% defense, 10% special teams.
 
 `team_grade_components` holds the player grades by position shown beside them,
 averaged by the snaps each player took for that team. They carry no weight.
+
+## Team Overall
+
+One row per team per season in `team_ratings`
+([ADR-0039](adr/0039-team-overall.md)): how good the team is now. It starts
+from half of last season's rating, moves toward this season's results as games
+are played, and adjusts when the current quarterback isn't the one who played
+those games. The likely range is one posterior SD either side.
 
 ## Cross-position comparability
 
@@ -195,7 +203,8 @@ averaged by the snaps each player took for that team. They carry no weight.
 
 The Rating predicts the next season's grade at 0.47; last season's grade alone
 manages 0.42. Team grades correlate with point differential at 0.95
-and with the next season's at 0.45.
+and with the next season's at 0.45. The team Overall
+picked 66% of winners from 2023 to 2026; the betting line picked 68%.
 
 `nflgrades validity` checks grades against Pro Bowls and AP All-Pro teams.
 They never pick a Formula. This is the chance an honored player outgrades one

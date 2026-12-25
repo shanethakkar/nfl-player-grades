@@ -398,29 +398,6 @@ export type SchemaMigrationsRow = {
   applied_at: string;
 };
 
-export type ScratchTeamRow = {
-  team_id: number | null;
-  season: number | null;
-  overall_grade: number | null;
-  offense_grade: number | null;
-  defense_grade: number | null;
-  st_grade: number | null;
-  overall_z: number | null;
-  offense_z: number | null;
-  defense_z: number | null;
-  st_z: number | null;
-  overall_percentile: number | null;
-  offense_percentile: number | null;
-  defense_percentile: number | null;
-  st_percentile: number | null;
-  data_tier_reason: string | null;
-  through_week: number | null;
-  offense_epa: number | null;
-  defense_epa: number | null;
-  offense_players_z: number | null;
-  defense_players_z: number | null;
-};
-
 export type SeasonGradesRow = {
   player_id: number;
   season: number;
@@ -541,6 +518,21 @@ export type TeamOlStatsRow = {
   rushes_explosive: number | null;
   false_starts: number | null;
   holdings: number | null;
+};
+
+export type TeamRatingsRow = {
+  team_id: number;
+  season: number;
+  rating: number;
+  rating_low: number;
+  rating_high: number;
+  points: number;
+  offense_points: number;
+  defense_points: number;
+  st_points: number;
+  quarterback_points: number;
+  quarterback_id: number | null;
+  through_week: number | null;
 };
 
 export type TeamSeasonEpaRow = {

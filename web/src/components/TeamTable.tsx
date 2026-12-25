@@ -8,23 +8,41 @@ import type { TeamRow } from "@/lib/data/team";
 import { teamHref } from "@/lib/paths";
 import { record } from "@/lib/record";
 
-import { Grade } from "./Grade";
+import { Grade, RangeBar } from "./Grade";
 import { TeamLogo } from "./TeamLogo";
 
-const COLUMNS = [
-  { key: "overall", label: "Overall" },
+type Key = "rating" | "grade" | "offense" | "defense" | "specialTeams" | "wins" | "pointDiff";
+type Column = { key: Key; label: string };
+
+const RESULTS: Column[] = [
+  { key: "wins", label: "Record" },
+  { key: "pointDiff", label: "Point diff." },
+];
+
+const PHASES: Column[] = [
   { key: "offense", label: "Offense" },
   { key: "defense", label: "Defense" },
   { key: "specialTeams", label: "Special teams" },
-  { key: "wins", label: "Record" },
-  { key: "pointDiff", label: "Point diff." },
-] as const;
+];
 
-type Key = (typeof COLUMNS)[number]["key"];
-
-export function TeamTable({ rows, season, latest }: { rows: TeamRow[]; season: number; latest: number }) {
+export function TeamTable({
+  rows,
+  season,
+  latest,
+  by,
+}: {
+  rows: TeamRow[];
+  season: number;
+  latest: number;
+  by: "rating" | "grade";
+}) {
+  const overall = by === "rating";
+  const grade: Column = { key: "grade", label: `${season} grade` };
+  const [lead, ...rest]: Column[] = overall
+    ? [{ key: "rating", label: "Overall" }, grade, ...RESULTS]
+    : [grade, ...PHASES, ...RESULTS];
   const [conference, setConference] = useState<"All" | "AFC" | "NFC">("All");
-  const [sort, setSort] = useState<{ key: Key; asc: boolean }>({ key: "overall", asc: false });
+  const [sort, setSort] = useState<{ key: Key; asc: boolean }>({ key: by, asc: false });
   const shown = rows
     .filter((r) => conference === "All" || r.conference === conference)
     .sort((a, b) => ((a[sort.key] ?? 0) - (b[sort.key] ?? 0)) * (sort.asc ? 1 : -1));
@@ -32,7 +50,29 @@ export function TeamTable({ rows, season, latest }: { rows: TeamRow[]; season: n
   const cell = (t: TeamRow, key: Key) => {
     if (key === "wins") return record(t);
     if (key === "pointDiff") return `${t.pointDiff > 0 ? "+" : t.pointDiff < 0 ? "−" : ""}${Math.abs(t.pointDiff)}`;
-    return <Grade value={t[key]} className={key === "overall" ? "text-[26px]" : "text-[20px]"} />;
+    return <Grade value={t[key]} className={key === by ? "text-[26px]" : "text-[20px]"} />;
+  };
+
+  const header = (c: Column, width: string) => {
+    const on = sort.key === c.key;
+    const Arrow = sort.asc ? ArrowUp : ArrowDown;
+    return (
+      <th
+        key={c.key}
+        scope="col"
+        aria-sort={on ? (sort.asc ? "ascending" : "descending") : undefined}
+        className={`font-medium ${width}`}
+      >
+        <button
+          type="button"
+          onClick={() => setSort((s) => ({ key: c.key, asc: s.key === c.key && !s.asc }))}
+          className={`inline-flex h-11 items-center gap-1 whitespace-nowrap transition-colors hover:text-ink ${on ? "text-ink" : ""}`}
+        >
+          {c.label}
+          <Arrow size={14} aria-hidden className={on ? "" : "invisible"} />
+        </button>
+      </th>
+    );
   };
 
   return (
@@ -59,27 +99,13 @@ export function TeamTable({ rows, season, latest }: { rows: TeamRow[]; season: n
             <th scope="col" className="font-medium">
               Team
             </th>
-            {COLUMNS.map((c) => {
-              const on = sort.key === c.key;
-              const Arrow = sort.asc ? ArrowUp : ArrowDown;
-              return (
-                <th
-                  key={c.key}
-                  scope="col"
-                  aria-sort={on ? (sort.asc ? "ascending" : "descending") : undefined}
-                  className="w-[12%] font-medium"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setSort((s) => ({ key: c.key, asc: s.key === c.key && !s.asc }))}
-                    className={`inline-flex h-11 items-center gap-1 whitespace-nowrap transition-colors hover:text-ink ${on ? "text-ink" : ""}`}
-                  >
-                    {c.label}
-                    <Arrow size={14} aria-hidden className={on ? "" : "invisible"} />
-                  </button>
-                </th>
-              );
-            })}
+            {header(lead, overall ? "w-[14%]" : "w-[12%]")}
+            {overall && (
+              <th scope="col" className="w-[26%] pr-12 font-medium max-lg:hidden">
+                Likely range
+              </th>
+            )}
+            {rest.map((c) => header(c, "w-[12%]"))}
           </tr>
         </thead>
         <tbody>
@@ -97,13 +123,20 @@ export function TeamTable({ rows, season, latest }: { rows: TeamRow[]; season: n
                       {t.name}
                     </Link>
                     <span className="block text-[14px] leading-snug text-soft md:hidden">
-                      {record(t)}, offense {Math.round(t.offense)}, defense {Math.round(t.defense)}
+                      {record(t)}
+                      {!overall && `, offense ${Math.round(t.offense)}, defense ${Math.round(t.defense)}`}
                     </span>
                   </div>
                 </div>
               </td>
-              {COLUMNS.map((c, n) => (
-                <td key={c.key} className={`tabular-nums ${n > 0 ? "max-md:hidden" : "max-md:text-right"}`}>
+              <td className="tabular-nums max-md:text-right">{cell(t, lead.key)}</td>
+              {overall && (
+                <td className="pr-12 max-lg:hidden">
+                  <RangeBar rating={t.rating} low={t.low} high={t.high} />
+                </td>
+              )}
+              {rest.map((c) => (
+                <td key={c.key} className="tabular-nums max-md:hidden">
                   {cell(t, c.key)}
                 </td>
               ))}

@@ -15,6 +15,7 @@ export function teamHref(abbr: string, season?: number | null, latest?: number):
   return (season == null || season === latest ? `/teams/${abbr}` : `/teams/${abbr}/${season}`) as Route;
 }
 
-export function teamsHref(season?: number | null, latest?: number): Route {
-  return (season == null || season === latest ? "/teams" : `/teams/season/${season}`) as Route;
+/** All teams, by Overall without a season and by that season's grade with one. */
+export function teamsHref(season?: number | null): Route {
+  return (season == null ? "/teams" : `/teams/season/${season}`) as Route;
 }

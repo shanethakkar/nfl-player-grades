@@ -11,14 +11,19 @@ import { progress } from "@/lib/season";
 export async function teamsMetadata(season?: number): Promise<Metadata> {
   const year = season ?? (await getTeamSeasons())[0];
   return {
-    title: `Teams, ${year}`,
-    description: `All 32 NFL teams graded on offense, defense and special teams for ${year}.`,
+    title: season ? `Teams, ${year}` : "Teams",
+    description: season
+      ? `All 32 NFL teams graded on offense, defense and special teams for ${year}.`
+      : "All 32 NFL teams ranked by how good they are right now.",
+    alternates: { canonical: teamsHref(season) },
   };
 }
 
+/** All 32 teams. Without a season it ranks by Overall; with one, by that season's grade. */
 export async function TeamsPage({ season }: { season?: number }) {
   const seasons = await getTeamSeasons();
   const latest = seasons[0];
+  const by = season === undefined ? "rating" : "grade";
   const year = season ?? latest;
   if (!seasons.includes(year)) notFound();
   const [rows, week] = await Promise.all([getTeamBoard(year), getThroughWeek(year)]);
@@ -29,13 +34,16 @@ export async function TeamsPage({ season }: { season?: number }) {
         <div className="flex items-center gap-4">
           <span className="text-soft">{progress(week)}</span>
           <SelectNav
-            label="Season"
-            value={teamsHref(year, latest)}
-            options={seasons.map((y) => ({ value: teamsHref(y, latest), label: String(y) }))}
+            label="Ranked by"
+            value={teamsHref(season)}
+            options={[
+              { value: teamsHref(), label: "Overall" },
+              ...seasons.map((y) => ({ value: teamsHref(y), label: String(y) })),
+            ]}
           />
         </div>
       </div>
-      <TeamTable key={year} rows={rows} season={year} latest={latest} />
+      <TeamTable key={`${year}-${by}`} rows={rows} season={year} latest={latest} by={by} />
     </main>
   );
 }
