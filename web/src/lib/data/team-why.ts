@@ -3,10 +3,17 @@ import { sql } from "@/lib/db";
 
 import type { TeamRow } from "./team";
 
-export type Part = { label: string; note?: string; points: number };
-
 /** Points better or worse than an average team, and the parts that add up to it. */
-export type Breakdown = { points: number; parts: Part[]; largest: number };
+export type Breakdown = {
+  points: number;
+  offense: number;
+  defense: number;
+  specialTeams: number;
+  /** A quarterback change worth showing on its own. Smaller ones are part of offense. */
+  change: { points: number; starter: string; replaced: string[] } | null;
+  /** The biggest part of any team's rating, so bars share one scale. */
+  largest: number;
+};
 
 export type TeamStat = {
   label: string;
@@ -64,30 +71,28 @@ export const getBreakdowns = memoizeForBuild(async (season: number): Promise<Rec
     const change = Number(r.quarterback_points);
     const before = Math.round(Math.abs(change) * 10) / 10 >= NOTABLE_CHANGE && r.gsis_id ? replaced(Number(r.team_id), r.gsis_id) : [];
     const named = before.length > 0;
-    const parts = [
-      { label: "Offense", points: Number(r.offense_points) + (named ? 0 : change) },
-      { label: "Defense", points: Number(r.defense_points) },
-      { label: "Special teams", points: Number(r.st_points) },
-      ...(named
-        ? [
-            {
-              label: "Quarterback change",
-              note: `${r.quarterback} in for ${before.map((b) => b.full_name).join(" and ")}`,
-              points: change,
-            },
-          ]
-        : []),
+    const values = [
+      Number(r.offense_points) + (named ? 0 : change),
+      Number(r.defense_points),
+      Number(r.st_points),
+      ...(named ? [change] : []),
     ];
-    const rounded = roundParts(parts.map((p) => p.points), Number(r.points));
+    const parts = roundParts(values, Number(r.points));
     return {
       id: Number(r.team_id),
       points: Math.round(Number(r.points) * 10) / 10,
-      parts: parts.map((p, i) => ({ ...p, points: rounded[i] })),
+      offense: parts[0],
+      defense: parts[1],
+      specialTeams: parts[2],
+      change: named
+        ? { points: parts[3], starter: r.quarterback as string, replaced: before.map((b) => b.full_name as string) }
+        : null,
     };
   });
-  // One scale for the league, so bars compare from team to team.
-  const largest = Math.max(...rows.flatMap((r) => r.parts.map((p) => Math.abs(p.points))));
-  return Object.fromEntries(rows.map((r) => [r.id, { points: r.points, parts: r.parts, largest }]));
+  const largest = Math.max(
+    ...rows.flatMap((r) => [r.offense, r.defense, r.specialTeams, r.change?.points ?? 0].map(Math.abs)),
+  );
+  return Object.fromEntries(rows.map(({ id, ...r }) => [id, { ...r, largest }]));
 });
 
 type Side = { yards: number; plays: number; turnovers: number };
