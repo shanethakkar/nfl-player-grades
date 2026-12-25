@@ -94,6 +94,11 @@ export default function MethodologyPage() {
             played those games. It comes with a likely range, like a player&rsquo;s. Tested on games from 2023 to
             2026, it picked 66% of winners. The betting line picked 68%.
           </p>
+          <p>
+            Each team page splits the overall into points against an average team. A quarterback change gets its own
+            bar when it&rsquo;s worth a point or more. The stats underneath are there for context and don&rsquo;t
+            feed the grade.
+          </p>
         </Text>
       </Section>
 

@@ -24,6 +24,9 @@ export type TeamRow = Team & {
   wins: number;
   losses: number;
   ties: number;
+  games: number;
+  pointsFor: number;
+  pointsAgainst: number;
   pointDiff: number;
 };
 
@@ -61,7 +64,8 @@ export const getTeamSeasons = memoizeForBuild(async (): Promise<number[]> => {
 export const getTeamBoard = memoizeForBuild(async (season: number): Promise<TeamRow[]> => {
   const rows = await sql`
     SELECT t.*, g.overall_grade, g.offense_grade, g.defense_grade, g.st_grade,
-           r.rating, r.rating_low, r.rating_high, s.wins, s.losses, s.ties, s.point_diff
+           r.rating, r.rating_low, r.rating_high, s.wins, s.losses, s.ties,
+           s.n_games, s.points_for, s.points_against, s.point_diff
     FROM team_grades g
     JOIN teams t USING (team_id)
     JOIN team_ratings r USING (team_id, season)
@@ -85,6 +89,9 @@ export const getTeamBoard = memoizeForBuild(async (season: number): Promise<Team
     wins: Number(r.wins ?? 0),
     losses: Number(r.losses ?? 0),
     ties: Number(r.ties ?? 0),
+    games: Number(r.n_games ?? 0),
+    pointsFor: Number(r.points_for ?? 0),
+    pointsAgainst: Number(r.points_against ?? 0),
     pointDiff: Number(r.point_diff ?? 0),
   }));
 });

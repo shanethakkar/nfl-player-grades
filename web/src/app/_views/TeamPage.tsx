@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Breakdown } from "@/components/Breakdown";
 import { Field } from "@/components/Field";
 import { Grade, RangeBar } from "@/components/Grade";
 import { Roster } from "@/components/Roster";
@@ -11,6 +12,7 @@ import { record } from "@/lib/record";
 import { getLineup } from "@/lib/data/lineup";
 import { getThroughWeek } from "@/lib/data/seasons";
 import { getRoster, getTeamBoard, getTeams, getTeamSeasons, getUnits } from "@/lib/data/team";
+import { getBreakdowns, getTeamStats, type TeamStat } from "@/lib/data/team-why";
 import { ordinal } from "@/lib/grade";
 import { boardHref, teamHref } from "@/lib/paths";
 import { position } from "@/lib/positions";
@@ -42,8 +44,12 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
   ]);
   const place = (key: "rating" | "grade" | "offense" | "defense" | "specialTeams") =>
     1 + board.filter((t) => (t[key] ?? 0) > (team[key] ?? 0)).length;
+  const [breakdowns, stats] = await Promise.all([
+    current ? getBreakdowns(year) : null,
+    getTeamStats(team.id, year, board),
+  ]);
+  const why = breakdowns?.[team.id];
   const phases = [
-    ...(current ? [{ label: "Season", grade: team.grade, rank: place("grade") }] : []),
     { label: "Offense", grade: team.offense, rank: place("offense") },
     { label: "Defense", grade: team.defense, rank: place("defense") },
     ...(team.specialTeams == null
@@ -93,45 +99,38 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
               of {board.length} teams
             </p>
           </div>
-          {current && (
-            <div className="mb-14 mt-5">
-              <RangeBar rating={team.rating} low={team.low} high={team.high} thick />
-            </div>
-          )}
-          {current && (
-            <h2 className="text-[18px] font-semibold">
-              {year} grades <span className="font-normal text-soft">{progress(week).toLowerCase()}</span>
-            </h2>
-          )}
-          <dl className={`flex justify-between gap-4 border-t border-line pt-5 ${current ? "mt-3" : "mt-8 max-w-[420px]"}`}>
-            {phases.map((p) => (
-              <div key={p.label}>
-                <dt className="text-soft">{p.label}</dt>
-                <dd className="mt-1">
-                  <Grade value={p.grade} className="text-[36px]" />
-                  <span className="mt-1 block text-[14px] text-soft">{ordinal(p.rank)}</span>
-                </dd>
+          {current ? (
+            <>
+              <div className="mb-14 mt-5">
+                <RangeBar rating={team.rating} low={team.low} high={team.high} thick />
               </div>
-            ))}
-          </dl>
+              <div className="flex items-center gap-3 border-t border-line pt-4">
+                <h2 className="grow">
+                  <span className="font-semibold">{year} grade</span>{" "}
+                  <span className="text-soft">{progress(week).toLowerCase()}</span>
+                </h2>
+                <span className="text-[14px] text-soft">{ordinal(place("grade"))}</span>
+                <Grade value={team.grade} className="text-[28px]" />
+              </div>
+            </>
+          ) : (
+            <dl className="mt-8 flex max-w-[420px] justify-between gap-4 border-t border-line pt-5">
+              {phases.map((p) => (
+                <div key={p.label}>
+                  <dt className="text-soft">{p.label}</dt>
+                  <dd className="mt-1">
+                    <Grade value={p.grade} className="text-[36px]" />
+                    <span className="mt-1 block text-[14px] text-soft">{ordinal(p.rank)}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </div>
 
-        <div>
-          <h2 className="border-b border-line pb-3 text-[18px] font-semibold">Strongest to weakest</h2>
-          <ul className="grid gap-x-10 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-6">
-            {ranked.map((u) => (
-              <li key={u.position} className="border-b border-line">
-                <Link
-                  href={boardHref(u.position, year)}
-                  className="row-link -mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5"
-                >
-                  <span className="grow">{u.position === "OL" ? "Offensive line" : position(u.position).many}</span>
-                  <span className="text-[14px] tabular-nums text-soft">{ordinal(u.rank)}</span>
-                  <Grade value={u.grade} className="w-9 text-right text-[22px]" />
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <div className="space-y-12">
+          {why && <Breakdown data={why} />}
+          {stats.length > 0 && <StatTable stats={stats} />}
         </div>
       </section>
 
@@ -143,9 +142,61 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
       )}
 
       <section className="mt-16 sm:mt-24">
+        <h2 className="h2 mb-7">Player grades by position</h2>
+        <ul className="grid gap-x-10 border-t border-line sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-6 lg:grid-cols-3 lg:grid-rows-4">
+          {ranked.map((u) => (
+            <li key={u.position} className="border-b border-line">
+              <Link
+                href={boardHref(u.position, year)}
+                className="row-link -mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5"
+              >
+                <span className="grow">{u.position === "OL" ? "Offensive line" : position(u.position).many}</span>
+                <span className="text-[14px] tabular-nums text-soft">{ordinal(u.rank)}</span>
+                <Grade value={u.grade} className="w-9 text-right text-[22px]" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="mt-16 sm:mt-24">
         <h2 className="h2 mb-7">Roster</h2>
         <Roster rows={roster} />
       </section>
     </main>
+  );
+}
+
+function StatTable({ stats }: { stats: TeamStat[] }) {
+  return (
+    <table className="w-full border-collapse text-left">
+      <thead className="text-[14px] text-soft">
+        <tr className="border-b border-line">
+          <th scope="col">
+            <span className="sr-only">Stat</span>
+          </th>
+          {["Offense", "Defense"].map((side) => (
+            <th key={side} scope="col" className="w-[30%] px-0 pb-2.5 font-medium">
+              {side}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {stats.map((s) => (
+          <tr key={s.label} className="border-b border-line">
+            <th scope="row" className="py-3 pl-0 pr-3 font-normal">
+              {s.label}
+            </th>
+            {[s.offense, s.defense].map((v, i) => (
+              <td key={i} className="px-0 py-3 tabular-nums">
+                <span className="inline-block min-w-12 text-[18px] font-semibold">{v.value}</span>{" "}
+                <span className="text-[14px] text-soft">{ordinal(v.rank)}</span>
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
