@@ -138,7 +138,7 @@ export function Board({
   const LEAD = scrolls
     ? "max-md:sticky max-md:left-[var(--player)] max-md:z-[1] max-md:bg-page max-md:w-11 max-md:pr-2 max-md:after:absolute max-md:after:inset-y-0 max-md:after:right-0 max-md:after:w-px max-md:after:bg-line"
     : "";
-  const STAT = scrolls ? "max-md:w-[60px] max-md:snap-start" : "max-md:pl-2 max-md:[&_button]:-ml-2 max-md:[&_button]:w-[calc(100%+0.5rem)] max-md:min-w-[34px]";
+  const STAT = scrolls ? "max-md:w-[60px] max-md:snap-start" : "max-md:pl-2";
 
   const sortButton = (c: Column, phone: boolean) => {
     const on = sort.key === c.key;
@@ -148,7 +148,7 @@ export function Board({
         type="button"
         aria-label={`${c.short}, sort by ${c.label}`}
         onClick={() => sortBy(c)}
-        className={`flex h-14 w-full flex-col items-end justify-end pb-2 text-right text-[13px] focus-visible:[outline-offset:-2px] leading-[1.15] ${on ? "text-ink" : ""} ${scrolls && c !== lead ? "pl-1.5" : ""}`}
+        className={`flex h-14 w-full flex-col items-end justify-end pb-2 text-right text-[13px] focus-visible:[outline-offset:-2px] leading-[1.15] ${on ? "text-ink" : ""} ${c === lead ? "" : scrolls ? "pl-1.5" : "min-w-[30px] pl-2"}`}
       >
         {on && <Arrow size={13} aria-hidden className="mb-0.5" />}
         {c.short}
@@ -271,7 +271,7 @@ export function Board({
                 </th>
               )}
               {stats.map((c, i) =>
-                header(c, `text-right md:pl-2 md:[&_button]:flex-row-reverse ${STAT} ${phoneOrWide(i)}`),
+                header(c, `text-right md:pl-2 md:[&_button]:flex-row-reverse ${scrolls ? STAT : ""} ${phoneOrWide(i)}`),
               )}
             </tr>
           </thead>
