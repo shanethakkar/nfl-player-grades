@@ -6,28 +6,26 @@ import { useState } from "react";
 
 import type { TeamRow } from "@/lib/data/team";
 import type { Breakdown } from "@/lib/data/team-why";
-import { lastName } from "@/lib/names";
 import { teamHref } from "@/lib/paths";
 import { record } from "@/lib/record";
+import { nickname } from "@/lib/teams";
 
 import { pointsHex, signed } from "./Breakdown";
 import { Grade } from "./Grade";
 import { TeamLogo } from "./TeamLogo";
 
 type Key = "rating" | "grade" | "offense" | "defense" | "specialTeams" | "wins" | "pointDiff";
-type Column = { key: Key; label: string };
+type Column = { key: Key; label: string; short: string };
 
 const PHASES: Column[] = [
-  { key: "offense", label: "Offense" },
-  { key: "defense", label: "Defense" },
-  { key: "specialTeams", label: "Special teams" },
+  { key: "offense", label: "Offense", short: "Off" },
+  { key: "defense", label: "Defense", short: "Def" },
+  { key: "specialTeams", label: "Special teams", short: "ST" },
 ];
-const RECORD: Column = { key: "wins", label: "Record" };
-
-/** "DeVito in for Maye, −3.8" */
-function changeNote({ starter, replaced, points }: NonNullable<Breakdown["change"]>): string {
-  return `${lastName(starter)} in for ${lastName(replaced[0])}, ${signed(points)}`;
-}
+// Phones keep the grades and leave these two to wider screens.
+const RECORD: Column = { key: "wins", label: "Record", short: "Record" };
+const POINT_DIFF: Column = { key: "pointDiff", label: "Point diff.", short: "Diff." };
+const WIDE_ONLY = new Set<Key>(["wins", "pointDiff"]);
 
 /**
  * All 32 teams. With `why` it ranks by Overall and splits it into points.
@@ -44,14 +42,20 @@ export function TeamTable({
   latest: number;
   why?: Record<number, Breakdown>;
 }) {
-  const lead: Column = why ? { key: "rating", label: "Overall" } : { key: "grade", label: `${season} grade` };
-  const rest: Column[] = why ? [...PHASES, RECORD] : [...PHASES, RECORD, { key: "pointDiff", label: "Point diff." }];
+  const lead: Column = why
+    ? { key: "rating", label: "Overall", short: "Ovr" }
+    : { key: "grade", label: `${season} grade`, short: "Grade" };
+  const columns: Column[] = [lead, ...PHASES, RECORD, ...(why ? [] : [POINT_DIFF])];
   const [conference, setConference] = useState<"All" | "AFC" | "NFC">("All");
   const [sort, setSort] = useState<{ key: Key; asc: boolean }>({ key: lead.key, asc: false });
 
   const value = (t: TeamRow, key: Key): number => {
     if (key === "wins") return (t.wins + t.ties / 2) / Math.max(1, t.games);
-    if (why && (key === "offense" || key === "defense" || key === "specialTeams")) return why[t.id][key];
+    if (why && (key === "offense" || key === "defense" || key === "specialTeams")) {
+      const { [key]: points, change } = why[t.id];
+      // The offense as it is today, so a new quarterback counts here and the three add up to the Overall.
+      return key === "offense" && change ? Math.round((points + change.points) * 10) / 10 : points;
+    }
     return t[key] ?? 0;
   };
   const shown = rows
@@ -67,13 +71,20 @@ export function TeamTable({
     if (why && key !== "rating") {
       const points = value(t, key);
       return (
-        <span className="text-[18px] font-semibold" style={{ color: pointsHex(points) }}>
+        <span className="text-[16px] font-semibold max-[349px]:text-[15px] md:text-[18px]" style={{ color: pointsHex(points) }}>
           {signed(points)}
         </span>
       );
     }
-    return <Grade value={t[key]} className={key === lead.key ? "text-[26px]" : "text-[20px]"} />;
+    return <Grade value={t[key]} className={key === lead.key ? "text-[24px] md:text-[26px]" : "text-[17px] md:text-[20px]"} />;
   };
+
+  // Phones: enough for "+10.9" and the longest nickname. The grades view has a column more.
+  const width = (c: Column) =>
+    WIDE_ONLY.has(c.key)
+      ? "max-md:hidden md:w-[11%]"
+      : `${c === lead ? "w-[44px]" : c.key === "offense" ? "w-[52px]" : "w-[46px]"} sm:w-[14%] ${!why ? "md:w-[11%]" : c.key === "specialTeams" ? "md:w-[16%]" : "md:w-[13%]"}`;
+  const [phone, full] = why ? ["md:hidden", "max-md:hidden"] : ["lg:hidden", "max-lg:hidden"];
 
   const header = (c: Column) => {
     const on = sort.key === c.key;
@@ -83,15 +94,17 @@ export function TeamTable({
         key={c.key}
         scope="col"
         aria-sort={on ? (sort.asc ? "ascending" : "descending") : undefined}
-        className={`font-medium ${why ? "w-[14%]" : "w-[12%]"}`}
+        className={`p-0 text-right font-medium ${WIDE_ONLY.has(c.key) ? "max-md:hidden" : ""}`}
       >
         <button
           type="button"
+          aria-label={c.label}
           onClick={() => setSort((s) => ({ key: c.key, asc: s.key === c.key && !s.asc }))}
-          className={`inline-flex h-11 items-center gap-1 whitespace-nowrap transition-colors hover:text-ink ${on ? "text-ink" : ""}`}
+          className={`inline-flex h-11 w-full items-center justify-end gap-0.5 whitespace-nowrap transition-colors hover:text-ink md:gap-1 ${on ? "text-ink" : ""}`}
         >
-          {c.label}
-          <Arrow size={14} aria-hidden className={on ? "" : "invisible"} />
+          {on && <Arrow size={14} aria-hidden className="shrink-0" />}
+          <span className={phone}>{c.short}</span>
+          <span className={full}>{c.label}</span>
         </button>
       </th>
     );
@@ -112,64 +125,68 @@ export function TeamTable({
           </button>
         ))}
       </div>
-      <table className="mt-4 w-full border-collapse text-left">
-        <thead className="sticky top-0 z-10 bg-page text-[14px] text-soft max-md:hidden">
+      <table className="mt-4 w-full table-fixed border-collapse text-left">
+        <colgroup>
+          <col className="w-6 max-[379px]:hidden sm:w-12" />
+          <col />
+          {columns.map((c) => (
+            <col key={c.key} className={width(c)} />
+          ))}
+        </colgroup>
+        <thead className="sticky top-0 z-10 bg-page text-[14px] text-soft">
           {why && (
             <tr>
-              <td colSpan={3} />
-              <th scope="colgroup" colSpan={3} className="pt-2 font-medium">
-                Points above or below average
+              <td className="p-0 max-[379px]:hidden" />
+              <td className="p-0" />
+              <td className="p-0" />
+              <th scope="colgroup" colSpan={3} className="p-0 pl-3 pt-3 font-medium md:pl-10">
+                <span className="block border-b border-line pb-1.5 text-center">Points vs. average</span>
               </th>
-              <td />
+              <td className="p-0 max-md:hidden" />
             </tr>
           )}
           <tr className="border-b border-line">
-            <th scope="col" className="w-12">
+            <th scope="col" className="p-0 max-[379px]:hidden">
               <span className="sr-only">Rank</span>
             </th>
-            <th scope="col" className="font-medium">
+            <th scope="col" className="p-0 font-medium">
               Team
             </th>
-            {[lead, ...rest].map(header)}
+            {columns.map(header)}
           </tr>
         </thead>
         <tbody>
-          {shown.map((t, i) => {
-            const change = why?.[t.id].change;
-            return (
-              <tr key={t.id} className="row-link relative border-b border-line">
-                <td className="w-9 py-3 pl-1 text-[15px] tabular-nums text-dim sm:w-12">{i + 1}</td>
-                <td className="py-3 pr-3">
-                  <div className="flex items-center gap-3">
+          {shown.map((t, i) => (
+            <tr key={t.id} className="row-link relative h-[60px] border-b border-line md:h-16">
+              <td className="p-0 text-[14px] tabular-nums text-dim max-[379px]:hidden sm:pl-1 sm:text-[15px]">
+                {i + 1}
+              </td>
+              <td className="p-0">
+                <Link
+                  href={teamHref(t.abbr, season, latest)}
+                  aria-label={t.name}
+                  className="flex items-center gap-2 text-[16px] font-medium after:absolute max-[349px]:text-[15px] after:inset-0 sm:gap-3 sm:text-[17px]"
+                >
+                  <span className="shrink-0 max-[349px]:hidden sm:hidden">
+                    <TeamLogo abbr={t.abbr} size={28} />
+                  </span>
+                  <span className="shrink-0 max-sm:hidden">
                     <TeamLogo abbr={t.abbr} size={40} />
-                    <div>
-                      <Link
-                        href={teamHref(t.abbr, season, latest)}
-                        className="text-[17px] font-medium after:absolute after:inset-0"
-                      >
-                        {t.name}
-                      </Link>
-                      <span className="block text-[14px] leading-snug text-soft md:hidden">
-                        {record(t)}
-                        {why
-                          ? `, offense ${signed(why[t.id].offense)}, defense ${signed(why[t.id].defense)}`
-                          : `, offense ${Math.round(t.offense)}, defense ${Math.round(t.defense)}`}
-                      </span>
-                      {change && (
-                        <span className="block text-[14px] leading-snug text-soft">{changeNote(change)}</span>
-                      )}
-                    </div>
-                  </div>
+                  </span>
+                  <span className="lg:hidden">{nickname(t.abbr)}</span>
+                  <span className="max-lg:hidden">{t.name}</span>
+                </Link>
+              </td>
+              {columns.map((c) => (
+                <td
+                  key={c.key}
+                  className={`p-0 text-right tabular-nums ${WIDE_ONLY.has(c.key) ? "max-md:hidden" : ""}`}
+                >
+                  {cell(t, c.key)}
                 </td>
-                <td className="tabular-nums max-md:text-right">{cell(t, lead.key)}</td>
-                {rest.map((c) => (
-                  <td key={c.key} className="tabular-nums max-md:hidden">
-                    {cell(t, c.key)}
-                  </td>
-                ))}
-              </tr>
-            );
-          })}
+              ))}
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

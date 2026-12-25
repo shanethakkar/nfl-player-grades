@@ -12,7 +12,7 @@ const LINKS = [
 export function NavLinks() {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="flex items-center gap-4 text-[15px] sm:gap-6 sm:text-[16px]">
+    <nav aria-label="Main" className="flex items-center gap-4 text-[15px] max-[349px]:gap-3 max-[349px]:text-[14px] sm:gap-6 sm:text-[16px]">
       {LINKS.map(({ href, label, match }) => {
         const here = match.test(path);
         return (

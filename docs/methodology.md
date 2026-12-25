@@ -178,7 +178,8 @@ are played, and adjusts when the current quarterback isn't the one who played
 those games. The likely range is one posterior SD either side.
 
 Team pages split it into points against an average team. A quarterback change
-under one point is shown as part of offense. Points per game, yards per play
+under one point is shown as part of offense. The Teams page always counts it
+there, so its three columns add up to the Overall. Points per game, yards per play
 and turnovers are shown for context and carry no weight.
 
 ## Cross-position comparability
