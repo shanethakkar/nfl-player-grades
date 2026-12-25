@@ -75,7 +75,8 @@
     transition: background-color 120ms ease;
   }
   @media (hover: hover) {
-    .row-link:hover {
+    .row-link:hover,
+    .row-link:hover .frozen {
       background-color: theme("colors.surface");
     }
   }

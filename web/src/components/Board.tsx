@@ -58,9 +58,6 @@ function statColumns(position: string, advanced: boolean): Column[] {
   });
 }
 
-/** Laptops and tablets drop the lightest stats so names keep their room. Phones scroll to them. */
-const phoneOrWide = (i: number) => (i < 4 ? "" : i < 6 ? "md:max-lg:hidden" : "md:max-xl:hidden");
-
 /** The leaderboard. `position` null is the list across all positions. */
 export function Board({
   rows,
@@ -112,9 +109,10 @@ export function Board({
     setSort((s) => (s.key === c.key ? { key: c.key, asc: !s.asc } : { key: c.key, asc: !!c.lowFirst }));
   const byRank = sort.key === by && !sort.asc;
 
-  // Phones: up to four stats fit beside the name. More than that scroll sideways
-  // under a frozen player and grade, with the headings kept in step. The widths
-  // leave part of a third stat in view, so it is clear there is more to see.
+  // Up to four stats fit beside the name on a phone. Longer sets scroll sideways
+  // below desktop width, under a frozen player and grade and with the headings
+  // kept in step. The player column takes any spare width, so nothing scrolls
+  // when everything fits.
   const scrolls = stats.length > 4;
   const headings = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -130,15 +128,15 @@ export function Board({
     const moved = headings.current.scrollLeft - lined.current;
     if (Math.abs(moved) <= 1) return;
     // To the next whole column, where the table settles anyway.
-    const columns = headings.current.scrollLeft / 60;
-    body.current.scrollLeft = 60 * (moved > 0 ? Math.ceil(columns) : Math.floor(columns));
+    const width = headings.current.querySelector<HTMLElement>("[data-stat]")!.getBoundingClientRect().width;
+    const columns = headings.current.scrollLeft / width;
+    body.current.scrollLeft = width * (moved > 0 ? Math.ceil(columns) : Math.floor(columns));
     onBodyScroll();
   };
-  const PLAYER = scrolls ? "max-md:sticky max-md:left-0 max-md:z-[2] max-md:bg-page max-md:w-[var(--player)]" : "";
-  const LEAD = scrolls
-    ? "max-md:sticky max-md:left-[var(--player)] max-md:z-[1] max-md:bg-page max-md:w-11 max-md:pr-2 max-md:after:absolute max-md:after:inset-y-0 max-md:after:right-0 max-md:after:w-px max-md:after:bg-line"
-    : "";
-  const STAT = scrolls ? "max-md:w-[60px] max-md:snap-start" : "max-md:pl-2";
+  const PLAYER = "frozen max-xl:sticky max-xl:left-0 max-xl:z-[2] max-xl:bg-page max-xl:w-[var(--player)]";
+  const LEAD =
+    "frozen max-xl:sticky max-xl:left-[var(--player)] max-xl:z-[1] max-xl:bg-page max-xl:w-[var(--lead)] max-xl:pr-2 max-xl:after:absolute max-xl:after:inset-y-0 max-xl:after:right-0 max-xl:after:w-px max-xl:after:bg-line";
+  const table = `calc(var(--player) + var(--lead) + ${stats.length} * var(--stat))`;
 
   const sortButton = (c: Column, phone: boolean) => {
     const on = sort.key === c.key;
@@ -148,10 +146,17 @@ export function Board({
         type="button"
         aria-label={`${c.short}, sort by ${c.label}`}
         onClick={() => sortBy(c)}
-        className={`flex h-14 w-full flex-col items-end justify-end pb-2 text-right text-[13px] focus-visible:[outline-offset:-2px] leading-[1.15] ${on ? "text-ink" : ""} ${c === lead ? "" : scrolls ? "pl-1.5" : "min-w-[30px] pl-2"}`}
+        className={`flex h-14 w-full flex-col items-end justify-end pb-2 text-right text-[13px] md:text-[14px] focus-visible:[outline-offset:-2px] leading-[1.15] ${on ? "text-ink" : ""} ${c === lead ? "" : scrolls ? "pl-1.5 md:pl-3" : "min-w-[30px] pl-2"}`}
       >
         {on && <Arrow size={13} aria-hidden className="mb-0.5" />}
-        {c.short}
+        {scrolls ? (
+          <>
+            <span className="md:hidden">{c.short}</span>
+            <span className="max-md:hidden">{c.label}</span>
+          </>
+        ) : (
+          c.short
+        )}
       </button>
     ) : (
       <button
@@ -173,8 +178,12 @@ export function Board({
       aria-sort={sort.key === c.key ? (sort.asc ? "ascending" : "descending") : undefined}
       className={`font-medium max-md:p-0 max-md:align-bottom md:h-11 ${className}`}
     >
-      {scrolls ? <span className="md:hidden">{c.label}</span> : <span className="md:hidden">{sortButton(c, true)}</span>}
-      <span className="max-md:hidden">{sortButton(c, false)}</span>
+      {scrolls ? (
+        <span className="xl:hidden">{c.label}</span>
+      ) : (
+        <span className="md:hidden">{sortButton(c, true)}</span>
+      )}
+      <span className={scrolls ? "max-xl:hidden" : "max-md:hidden"}>{sortButton(c, false)}</span>
     </th>
   );
 
@@ -182,8 +191,12 @@ export function Board({
 
   return (
     <div
-      className="[--gutter:1rem] [--name:94px] min-[350px]:[--name:136px] min-[380px]:[--name:144px] sm:[--gutter:2rem]"
-      style={{ "--player": `max(var(--name), calc(100vw - 2 * var(--gutter) - ${44 + 60 * stats.length}px))` } as React.CSSProperties}
+      className="[--lead:44px] [--name:94px] [--stat:60px] [container-type:inline-size] min-[350px]:[--name:136px] min-[380px]:[--name:144px] md:[--lead:60px] md:[--name:264px] md:[--stat:var(--tablet)] lg:[--stat:76px]"
+      style={{
+        // Five stats fit a tablet. With more, four and a half show, so it is clear there is more to see.
+        "--tablet": stats.length > 5 ? "calc((100cqw - var(--name) - var(--lead)) / 4.6)" : "76px",
+        "--player": `max(var(--name), calc(100cqw - var(--lead) - ${stats.length} * var(--stat)))`,
+      } as React.CSSProperties}
     >
       {position && (
         <div role="group" aria-label="Stats shown" className="flex gap-1.5">
@@ -208,13 +221,13 @@ export function Board({
         <div
           ref={headings}
           onScroll={onHeadingScroll}
-          className="sticky top-0 z-10 mt-3 overflow-hidden border-b border-line bg-page text-[13px] font-medium text-soft md:hidden"
+          className="sticky top-0 z-10 mt-3 overflow-hidden border-b border-line bg-page text-[13px] font-medium text-soft md:text-[14px] xl:hidden"
         >
-          <div className="flex" style={{ width: `calc(var(--player) + ${44 + 60 * stats.length}px)` }}>
-            <span className={`flex shrink-0 items-end pb-2 ${PLAYER}`}>{who}</span>
+          <div className="flex" style={{ width: table }}>
+            <span className={`flex shrink-0 items-end pb-2 leading-[1.15] ${PLAYER}`}>{who}</span>
             <span className={`shrink-0 ${LEAD}`}>{sortButton(lead, true)}</span>
             {stats.map((c) => (
-              <span key={c.key} className="w-[60px] shrink-0">
+              <span key={c.key} data-stat className="w-[var(--stat)] shrink-0">
                 {sortButton(c, true)}
               </span>
             ))}
@@ -223,25 +236,25 @@ export function Board({
       )}
 
       <div
-        className={scrolls ? "max-md:scroll-x max-md:snap-x max-md:scroll-pl-[calc(var(--player)+44px)]" : ""}
+        className={scrolls ? "max-xl:scroll-x max-xl:snap-x max-xl:scroll-pl-[calc(var(--player)+var(--lead))]" : ""}
         ref={body}
         onScroll={onBodyScroll}
       >
         <table
-          className={`w-full border-collapse text-left ${scrolls ? "max-md:w-[var(--table)] max-md:table-fixed md:mt-3" : "mt-3"}`}
-          style={{ "--table": `calc(var(--player) + ${44 + 60 * stats.length}px)` } as React.CSSProperties}
+          className={`w-full border-collapse text-left ${scrolls ? "max-xl:w-[var(--table)] max-xl:table-fixed xl:mt-3" : "mt-3"}`}
+          style={{ "--table": table } as React.CSSProperties}
         >
           {scrolls && (
-            <colgroup className="md:hidden">
+            <colgroup className="xl:hidden">
               <col className="w-[var(--player)]" />
-              <col className="w-11" />
+              <col className="w-[var(--lead)]" />
               {stats.map((c) => (
-                <col key={c.key} className="w-[60px]" />
+                <col key={c.key} className="w-[var(--stat)]" />
               ))}
             </colgroup>
           )}
           <thead
-            className={`bg-page text-[13px] text-soft md:sticky md:top-0 md:z-10 md:text-[14px] ${scrolls ? "max-md:sr-only" : "sticky top-0 z-10"}`}
+            className={`bg-page text-[13px] text-soft md:text-[14px] ${scrolls ? "max-xl:sr-only xl:sticky xl:top-0 xl:z-10" : "sticky top-0 z-10"}`}
           >
             <tr className="border-b border-line">
               <th scope="col" className="w-12 font-medium max-md:hidden">
@@ -270,8 +283,8 @@ export function Board({
                   Likely range
                 </th>
               )}
-              {stats.map((c, i) =>
-                header(c, `text-right md:pl-2 md:[&_button]:flex-row-reverse ${scrolls ? STAT : ""} ${phoneOrWide(i)}`),
+              {stats.map((c) =>
+                header(c, `text-right md:pl-2 md:[&_button]:flex-row-reverse`),
               )}
             </tr>
           </thead>
@@ -280,14 +293,18 @@ export function Board({
               const name = r.name;
               const rank = r.ranked || !byRank ? i + 1 : "";
               return (
-                <tr key={`${r.id}-${r.position ?? ""}`} className="row-link relative border-b border-line max-md:h-[60px]">
-                  <td className="w-12 py-3 pl-1 text-[15px] tabular-nums text-dim max-md:hidden">{rank}</td>
+                <tr key={`${r.id}-${r.position ?? ""}`} className={`row-link relative border-b border-line max-md:h-[60px] ${scrolls ? "md:max-xl:h-[72px]" : ""}`}>
+                  <td className={`w-12 py-3 pl-1 text-[15px] tabular-nums text-dim ${scrolls ? "max-xl:hidden" : "max-md:hidden"}`}>{rank}</td>
                   <td
-                    className={`max-md:p-0 md:max-w-0 md:py-3 md:pr-3 ${scrolls ? "" : "max-md:w-full"} ${PLAYER} ${position ? "md:w-[26%]" : "md:w-full"}`}
+                    className={
+                      scrolls
+                        ? `max-xl:p-0 xl:w-[26%] xl:max-w-0 xl:py-3 xl:pr-3 ${PLAYER}`
+                        : `max-md:w-full max-md:p-0 md:max-w-0 md:py-3 md:pr-3 ${position ? "md:w-[26%]" : "md:w-full"}`
+                    }
                   >
-                    <div className={`flex items-center md:gap-3 ${scrolls ? "max-md:pr-2" : ""}`}>
+                    <div className={`flex items-center md:gap-3 ${scrolls ? "max-xl:pr-2" : ""}`}>
                       <span
-                        className={`w-[22px] shrink-0 text-[13px] tabular-nums text-dim md:hidden ${scrolls ? "hidden" : "max-[379px]:hidden"}`}
+                        className={`w-[22px] shrink-0 text-[13px] tabular-nums text-dim ${scrolls ? "max-md:hidden md:text-[15px] xl:hidden" : "max-[379px]:hidden md:hidden"}`}
                       >
                         {rank}
                       </span>
@@ -302,7 +319,7 @@ export function Board({
                           href={r.href as never}
                           prefetch={false}
                           aria-label={name}
-                          className={`min-w-0 text-[15px] font-medium leading-tight after:absolute after:inset-0 max-[379px]:text-[14px] md:truncate md:text-[17px] md:leading-normal ${scrolls ? "max-md:after:w-[calc(100vw-2*var(--gutter))]" : ""}`}
+                          className={`min-w-0 text-[15px] font-medium leading-tight after:absolute after:inset-0 max-[379px]:text-[14px] md:text-[17px] ${scrolls ? "max-xl:after:w-[100cqw] xl:truncate xl:leading-normal" : "md:truncate md:leading-normal"}`}
                         >
                           <span className={position ? "lg:hidden" : "md:hidden"}>{!position ? name : isLine && r.team ? nickname(r.team) : initial(name).replace(" ", "\u00a0")}</span>
                           <span className={position ? "max-lg:hidden" : "max-md:hidden"}>{name}</span>
@@ -313,6 +330,11 @@ export function Board({
                           <span className="max-md:hidden">{name}</span>
                         </span>
                       )}
+                      {scrolls && r.team && (
+                        <span className="ml-auto max-md:hidden xl:hidden">
+                          <TeamLogo abbr={r.team} size={28} decorative={false} />
+                        </span>
+                      )}
                     </div>
                   </td>
                   {!position && (
@@ -321,7 +343,7 @@ export function Board({
                     </td>
                   )}
                   {!isLine && (
-                    <td className={`px-0 ${position ? "max-md:hidden md:pr-4" : "max-md:pl-3"}`}>
+                    <td className={`px-0 ${scrolls ? "pr-4 max-xl:hidden" : position ? "max-md:hidden md:pr-4" : "max-md:pl-3"}`}>
                       {r.team && (
                         <span className="flex items-center gap-2.5">
                           <TeamLogo abbr={r.team} size={28} decorative={false} />
@@ -330,7 +352,7 @@ export function Board({
                       )}
                     </td>
                   )}
-                  <td className={`max-md:p-0 max-md:text-right max-md:text-[22px] md:py-3 md:text-[26px] ${scrolls ? "" : "max-md:pl-3"} ${LEAD}`}>
+                  <td className={`max-md:text-[22px] md:text-[26px] ${scrolls ? `max-xl:p-0 max-xl:text-right xl:py-3 ${LEAD}` : "max-md:p-0 max-md:pl-3 max-md:text-right md:py-3"}`}>
                     {lead.show(r)}
                   </td>
                   {overall && (
@@ -338,10 +360,10 @@ export function Board({
                       {r.rating != null && <RangeBar rating={r.rating} low={r.low!} high={r.high!} />}
                     </td>
                   )}
-                  {stats.map((c, n) => (
+                  {stats.map((c) => (
                     <td
                       key={c.key}
-                      className={`text-right text-[15px] tabular-nums max-md:py-0 max-md:pr-0 md:pl-2 md:text-[16px] ${STAT} ${phoneOrWide(n)}`}
+                      className={`text-right text-[15px] tabular-nums md:text-[16px] ${scrolls ? "max-xl:w-[var(--stat)] max-xl:snap-start max-xl:p-0 xl:pl-2" : "max-md:py-0 max-md:pr-0 max-md:pl-2 md:pl-2"}`}
                     >
                       {c.show(r)}
                     </td>
