@@ -155,6 +155,20 @@ fuller seasons count more, and how far a single season moves the Rating
 depends on how steady the position is. The likely range is one posterior SD
 either side. OL has no Rating.
 
+## Team grades
+
+One row per team per season in `team_grades`
+([ADR-0026](adr/0026-team-v1-grading-formula.md),
+[ADR-0037](adr/0037-team-grades-players-and-results.md)). The offense and
+defense grades are half players and half results:
+
+- **Players:** season grades averaged by the snaps each player took for that
+  team, then across positions with the weights in `weights.py`.
+- **Results:** expected points per play, adjusted for opponents, garbage time
+  left out.
+
+Kicking is players only. Overall is 55% offense, 40% defense and 5% kicking.
+
 ## Cross-position comparability
 
 - **Ordinally comparable**: a 90 is the same distance above an average
@@ -180,7 +194,8 @@ either side. OL has no Rating.
 | RB | 0.30 | 0.26 |
 
 The Rating predicts the next season's grade at 0.47; last season's grade alone
-manages 0.42. Team grades correlate with point differential at 0.85.
+manages 0.42. Team grades correlate with point differential at 0.94,
+partly because results are half of them.
 
 `nflgrades validity` checks grades against Pro Bowls and AP All-Pro teams.
 They never pick a Formula. This is the chance an honored player outgrades one

@@ -16,13 +16,14 @@ logger = logging.getLogger(__name__)
 
 
 def run(first: int, last: int, *, refresh: bool = False) -> list[int]:
-    from nfl_grades.ingest import defensive_stops, pfr, pfr_safety, punter, rosters
+    from nfl_grades.ingest import defensive_stops, pfr, pfr_safety, punter, rosters, snap_counts
     from nfl_grades.weekly import grade_season
 
     rosters.backfill_pff_positions(refresh=refresh)
     seasons = list(range(first, last + 1))
     for season in seasons:
         logger.info("restate %d", season)
+        snap_counts.run(season, refresh=refresh)
         punter.run(season, refresh=refresh)
         if season >= pfr.PFR_DEF_COVERAGE_MIN_SEASON:
             pfr.run(season, refresh=refresh)

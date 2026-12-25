@@ -279,6 +279,15 @@ export type PlayerSeasonsRow = {
   snaps_special: number;
 };
 
+export type PlayerTeamSnapsRow = {
+  player_id: number;
+  season: number;
+  team_id: number;
+  snaps_offense: number;
+  snaps_defense: number;
+  snaps_special: number;
+};
+
 export type PlayersRow = {
   player_id: number;
   gsis_id: string | null;
@@ -389,21 +398,31 @@ export type SchemaMigrationsRow = {
   applied_at: string;
 };
 
-export type ScratchBeforeRow = {
+export type ScratchPsRow = {
   player_id: number | null;
   season: number | null;
-  position: string | null;
-  g: number | null;
-  z: number | null;
-  q: boolean | null;
+  o: number | null;
+  d: number | null;
+  games: number | null;
 };
 
-export type ScratchRatingRow = {
-  player_id: number | null;
+export type ScratchTeamRow = {
+  team_id: number | null;
   season: number | null;
-  position: string | null;
-  rating: number | null;
-  ranked: boolean | null;
+  overall_grade: number | null;
+  offense_grade: number | null;
+  defense_grade: number | null;
+  st_grade: number | null;
+  overall_z: number | null;
+  offense_z: number | null;
+  defense_z: number | null;
+  st_z: number | null;
+  overall_percentile: number | null;
+  offense_percentile: number | null;
+  defense_percentile: number | null;
+  st_percentile: number | null;
+  data_tier_reason: string | null;
+  through_week: number | null;
 };
 
 export type SeasonGradesRow = {
@@ -480,6 +499,10 @@ export type TeamGradesRow = {
   st_percentile: number | null;
   data_tier_reason: string | null;
   through_week: number | null;
+  offense_epa: number | null;
+  defense_epa: number | null;
+  offense_players_z: number | null;
+  defense_players_z: number | null;
 };
 
 export type TeamOlComponentsRow = {

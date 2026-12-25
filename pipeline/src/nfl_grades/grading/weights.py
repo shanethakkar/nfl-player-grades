@@ -769,3 +769,7 @@ TEAM_V1_PHASE_WEIGHTS: dict[str, float] = {
     "defense": 0.40,
     "st":      0.05,
 }
+
+# How much of the offense and defense grades is team results (expected points
+# per play, adjusted for opponents) instead of player grades (ADR-0037).
+TEAM_V2_RESULTS_SHARE: float = 0.50

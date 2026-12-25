@@ -71,6 +71,20 @@ export default function MethodologyPage() {
         </Text>
       </Section>
 
+      <Section title="Team grades">
+        <Text>
+          <p>
+            A team&rsquo;s offense and defense grades are half its players&rsquo; season grades and half what
+            the unit did on the field: points added or saved per play, adjusted for opponents. Player stats
+            alone miss coaching and how well a group plays together, most of all on defense.
+          </p>
+          <p>
+            Players who changed teams count toward each one by the snaps they played there. Overall is 55%
+            offense, 40% defense and 5% kicking.
+          </p>
+        </Text>
+      </Section>
+
       <Section title="From a stat to a grade">
         <Text>
           <ol className="list-decimal space-y-4 pl-5 marker:text-dim">

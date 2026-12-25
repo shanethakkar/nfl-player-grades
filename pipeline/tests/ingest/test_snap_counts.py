@@ -11,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from nfl_grades.db import get_engine
-from nfl_grades.ingest.snap_counts import _aggregate, _update_player_seasons
+from nfl_grades.ingest.snap_counts import _aggregate, _split_by_team, _update_player_seasons
 
 
 def _make_game_row(
@@ -38,6 +38,28 @@ def _make_game_row(
         "st_snaps": float(st_snaps),
         "st_pct": st_pct,
     }
+
+
+class TestSplitByTeam:
+    def test_a_traded_player_gets_a_row_for_each_team(self) -> None:
+        df = pd.DataFrame(
+            [
+                {**_make_game_row(pfr_id="FlacJo00", week=1, off_snaps=70), "team": "CLE"},
+                {**_make_game_row(pfr_id="FlacJo00", week=2, off_snaps=60), "team": "CLE"},
+                {**_make_game_row(pfr_id="FlacJo00", week=6, off_snaps=75), "team": "CIN"},
+                {**_make_game_row(pfr_id="Unknown0", week=1, off_snaps=5), "team": "CIN"},
+            ]
+        )
+        rows = _split_by_team(df, 2025, {"FlacJo00": 836}, {"CLE": 8, "CIN": 7})
+        assert {(r["player_id"], r["team_id"]): r["snaps_offense"] for r in rows} == {
+            (836, 8): 130,
+            (836, 7): 75,
+        }
+
+    def test_an_unknown_team_is_an_error(self) -> None:
+        df = pd.DataFrame([{**_make_game_row(pfr_id="A", week=1), "team": "XYZ"}])
+        with pytest.raises(ValueError, match="XYZ"):
+            _split_by_team(df, 2025, {"A": 1}, {"CLE": 8})
 
 
 class TestAggregate:

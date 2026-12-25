@@ -14,6 +14,9 @@ Grain:
       per season), the whole-season total naturally flows to the row for
       the player's end-of-season team.
 
+Also writes ``player_team_snaps``: the same totals split by team, so a traded
+player counts for each team he played for (ADR-0037).
+
 Scope in v1:
     - Regular season only (``game_type == 'REG'``). Playoff snap volume has
       different team-count dynamics and would distort per-game rates.
@@ -87,6 +90,9 @@ def run(season: int, *, refresh: bool = False, conn: Connection | None = None) -
             pfr_to_player_id = _pfr_to_player_id(conn)
             agg_rows, skipped_no_match = _aggregate(df_reg, season, pfr_to_player_id)
             updated = _update_player_seasons(conn, agg_rows, season)
+            _replace_team_snaps(
+                conn, _split_by_team(df_reg, season, pfr_to_player_id, _team_ids(conn)), season
+            )
 
         result = RunResult(
             season=season,
@@ -171,6 +177,50 @@ def _aggregate(
         )
 
     return rows, len(unmatched_pfr_ids)
+
+
+def _team_ids(conn: Connection) -> dict[str, int]:
+    return {a: t for a, t in conn.execute(text("SELECT alias, team_id FROM team_aliases")).all()}
+
+
+def _split_by_team(
+    df_reg: pd.DataFrame, season: int, pfr_to_player_id: dict[str, int], team_ids: dict[str, int]
+) -> list[dict[str, object]]:
+    """Season snaps per (player, team). Unknown players are skipped."""
+    unknown = set(df_reg["team"]) - set(team_ids)
+    if unknown:
+        raise ValueError(f"snap_counts {season}: unknown teams {sorted(unknown)}")
+    df = df_reg.assign(
+        player_id=df_reg["pfr_player_id"].map(pfr_to_player_id), team_id=df_reg["team"].map(team_ids)
+    ).dropna(subset=["player_id"])
+    totals = df.groupby(["player_id", "team_id"], as_index=False)[
+        ["offense_snaps", "defense_snaps", "st_snaps"]
+    ].sum()
+    return [
+        {
+            "player_id": int(r.player_id),
+            "season": season,
+            "team_id": int(r.team_id),
+            "snaps_offense": int(r.offense_snaps),
+            "snaps_defense": int(r.defense_snaps),
+            "snaps_special": int(r.st_snaps),
+        }
+        for r in totals.itertuples()
+    ]
+
+
+def _replace_team_snaps(conn: Connection, rows: list[dict[str, object]], season: int) -> None:
+    conn.execute(text("DELETE FROM player_team_snaps WHERE season = :season"), {"season": season})
+    if rows:
+        conn.execute(
+            text("""
+                INSERT INTO player_team_snaps
+                    (player_id, season, team_id, snaps_offense, snaps_defense, snaps_special)
+                VALUES
+                    (:player_id, :season, :team_id, :snaps_offense, :snaps_defense, :snaps_special)
+            """),
+            rows,
+        )
 
 
 def _update_player_seasons(conn: Connection, rows: list[dict[str, object]], season: int) -> int:
