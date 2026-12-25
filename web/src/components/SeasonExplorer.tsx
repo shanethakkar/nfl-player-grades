@@ -15,8 +15,9 @@ const COLUMN = 52;
 
 /**
  * Season grades over time. Picking a season shows what went into its grade.
+ * `latestShown` means the page already leads with the latest grade, so it isn't repeated here.
  */
-export function SeasonExplorer({ seasons }: { seasons: PlayerSeason[] }) {
+export function SeasonExplorer({ seasons, latestShown }: { seasons: PlayerSeason[]; latestShown: boolean }) {
   const [picked, setPicked] = useState(0);
   const chart = useRef<HTMLDivElement>(null);
   // Long careers scroll sideways on phones. Start at the latest season.
@@ -109,13 +110,17 @@ export function SeasonExplorer({ seasons }: { seasons: PlayerSeason[] }) {
               <span className="font-normal text-soft"> through week {s.throughWeek}</span>
             )}
           </h3>
-          <Grade value={s.grade} className="mt-3 block text-[72px]" />
-          <p className="mt-3 text-soft">
-            {[s.team && nickname(s.team), s.gradeRank ? `${ordinal(s.gradeRank)} of ${s.field}` : "limited snaps"]
-              .filter(Boolean)
-              .join(", ")
-              .replace(/^l/, "L")}
-          </p>
+          {!(latestShown && picked === 0) && (
+            <>
+              <Grade value={s.grade} className="mt-3 block text-[72px]" />
+              <p className="mt-3 text-soft">
+                {[s.team && nickname(s.team), s.gradeRank ? `${ordinal(s.gradeRank)} of ${s.field}` : "limited snaps"]
+                  .filter(Boolean)
+                  .join(", ")
+                  .replace(/^l/, "L")}
+              </p>
+            </>
+          )}
           <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-4">
             {info.box
               .filter((b) => s.box[b.key] != null)

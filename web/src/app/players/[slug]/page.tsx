@@ -8,11 +8,12 @@ import { Portrait } from "@/components/Portrait";
 import { SeasonExplorer } from "@/components/SeasonExplorer";
 import { getBoard } from "@/lib/data/board";
 import { getPlayer, getPlayerSlugs, type PlayerProfile } from "@/lib/data/player";
-import { getSeasons } from "@/lib/data/seasons";
+import { getDefaultView, getSeasons } from "@/lib/data/seasons";
 import { fmtGrade, ordinal } from "@/lib/grade";
 import { boardHref, teamHref } from "@/lib/paths";
 import { position } from "@/lib/positions";
-import { TEAMS } from "@/lib/teams";
+import { progress } from "@/lib/season";
+import { nickname, TEAMS } from "@/lib/teams";
 
 export const dynamicParams = false;
 
@@ -30,8 +31,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: p.name,
     description:
-      now.rating != null
-        ? `${p.name} is ${fmtGrade(now.rating)} overall among NFL ${position(now.position).many.toLowerCase()}. See his grade for every season and what's behind it.`
+      now.gradeRank
+        ? `${p.name} is graded ${fmtGrade(now.grade)} for ${now.season} among NFL ${position(now.position).many.toLowerCase()}. See his grade for every season and what's behind it.`
         : `Season grades for ${job} ${p.name}, and what's behind them.`,
   };
 }
@@ -54,11 +55,34 @@ export default async function PlayerPage({ params }: Props) {
   const player = await getPlayer((await params).slug);
   if (!player) notFound();
 
-  const [latest] = await getSeasons();
+  const [[latest], view] = await Promise.all([getSeasons(), getDefaultView()]);
   const now = player.seasons[0];
   const info = position(now.position);
   const current = now.season === latest;
-  const board = current && now.ratingRank ? await getBoard(latest, now.position, "rating") : [];
+  const season = now.gradeRank
+    ? {
+        label: `${now.season} grade`,
+        note: now.throughWeek == null ? "" : progress(now.throughWeek).toLowerCase(),
+        value: now.grade,
+        rank: now.gradeRank,
+        field: now.field,
+      }
+    : null;
+  const overall =
+    now.rating != null && now.ratingRank
+      ? {
+          label: current ? "Overall" : `Overall, ${now.season}`,
+          note: "",
+          value: now.rating,
+          rank: now.ratingRank,
+          field: now.ratingField,
+        }
+      : null;
+  // The big number is the one the lists open on. A player short of snaps this season leads with Overall.
+  const lead = view === "overall" && current ? (overall ?? season) : (season ?? overall);
+  const other = lead === season ? overall : season;
+  const by = lead === season ? "grade" : "rating";
+  const board = current && lead ? await getBoard(latest, now.position, by) : [];
   const at = board.findIndex((r) => r.id === player.id);
   const start = Math.max(0, Math.min(at - 2, board.filter((r) => r.ranked).length - 5));
   const near = at < 0 ? [] : board.slice(start, start + 5);
@@ -98,41 +122,50 @@ export default async function PlayerPage({ params }: Props) {
           </div>
         </div>
 
-        {now.rating != null ? (
+        {lead ? (
           <div>
-            <div className="flex items-end justify-between gap-6">
-              <div>
-                <h2 className="text-[18px] font-semibold">
-                  {current ? "Overall" : `Overall, ${now.season}`}
-                </h2>
-                <Grade value={now.rating} className="mt-1 block text-[104px] sm:text-[132px]" />
-              </div>
+            <h2 className="text-[18px] font-semibold">
+              {lead.label}
+              {lead.note && <span className="font-normal text-soft"> {lead.note}</span>}
+            </h2>
+            <div className="mt-1 flex items-end justify-between gap-6">
+              <Grade value={lead.value} className="block text-[104px] sm:text-[132px]" />
               <p className="pb-3 text-right text-soft">
-                <span className="block text-[24px] font-semibold leading-tight text-ink">
-                  {ordinal(now.ratingRank!)}
-                </span>
-                of {now.ratingField} {info.many.toLowerCase()}
+                <span className="block text-[24px] font-semibold leading-tight text-ink">{ordinal(lead.rank)}</span>
+                of {lead.field} {info.many.toLowerCase()}
               </p>
             </div>
-            <div className="mt-5">
-              <RangeBar rating={now.rating} low={now.low!} high={now.high!} thick />
-            </div>
+            {lead === overall && (
+              <div className="mt-5">
+                <RangeBar rating={now.rating!} low={now.low!} high={now.high!} thick />
+              </div>
+            )}
+            {other && (
+              <div className={`flex items-center gap-3 border-t border-line pt-4 ${lead === overall ? "mt-14" : "mt-7"}`}>
+                <h2 className="grow">
+                  <span className="font-semibold">{other.label}</span>
+                  {other.note && <span className="text-soft"> {other.note}</span>}
+                </h2>
+                <span className="text-[14px] text-soft">{ordinal(other.rank)}</span>
+                <Grade value={other.value} className="text-[28px]" />
+              </div>
+            )}
           </div>
         ) : (
-          <p className="text-soft">Not enough recent snaps for an overall grade</p>
+          <p className="text-soft">Not enough recent snaps for a grade</p>
         )}
       </section>
 
       <section className="mt-16 sm:mt-24">
         <h2 className="h2 mb-7">{player.seasons.length > 1 ? "Season by season" : `${now.season} season`}</h2>
-        <SeasonExplorer seasons={player.seasons} />
+        <SeasonExplorer seasons={player.seasons} latestShown={lead === season} />
       </section>
 
       {near.length > 1 && (
         <section className="mt-16 sm:mt-24">
           <div className="flex flex-wrap items-end justify-between gap-5">
             <h2 className="h2">Where he ranks</h2>
-            <MoreLink href={boardHref(now.position, "overall")}>All {info.many.toLowerCase()}</MoreLink>
+            <MoreLink href={boardHref(now.position, by === "rating" ? "overall" : latest)}>All {info.many.toLowerCase()}</MoreLink>
           </div>
           <ol className="mt-6">
             {near.map((r) => {
@@ -147,10 +180,8 @@ export default async function PlayerPage({ params }: Props) {
                     <span className="tabular-nums text-dim">{r.rank}</span>
                     <Portrait portrait={r.portrait} team={r.team} className="h-11 w-11 rounded-xl" logoSize={26} />
                     <span className={`truncate ${self ? "font-semibold" : "font-medium"}`}>{r.name}</span>
-                    <span className="max-sm:hidden">
-                      <RangeBar rating={r.rating!} low={r.low!} high={r.high!} />
-                    </span>
-                    <Grade value={r.rating} className="text-right text-[24px]" />
+                    <span className="text-soft max-sm:hidden">{r.team && nickname(r.team)}</span>
+                    <Grade value={r[by]} className="text-right text-[24px]" />
                   </Link>
                 </li>
               );

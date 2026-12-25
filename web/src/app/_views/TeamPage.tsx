@@ -10,7 +10,7 @@ import { SelectNav } from "@/components/SelectNav";
 import { TeamLogo } from "@/components/TeamLogo";
 import { record } from "@/lib/record";
 import { getLineup } from "@/lib/data/lineup";
-import { getThroughWeek } from "@/lib/data/seasons";
+import { getDefaultView, getThroughWeek } from "@/lib/data/seasons";
 import { getRoster, getTeamBoard, getTeams, getTeamSeasons, getUnits } from "@/lib/data/team";
 import { getBreakdowns, getTeamStats, type TeamStat } from "@/lib/data/team-why";
 import { ordinal } from "@/lib/grade";
@@ -35,12 +35,13 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
   const team = (await getTeamBoard(year)).find((t) => t.abbr === abbr);
   if (!team || !seasons.includes(year)) notFound();
 
-  const [units, lineup, roster, week, board] = await Promise.all([
+  const [units, lineup, roster, week, board, view] = await Promise.all([
     getUnits(team.id, year),
     getLineup(team.id, year),
     getRoster(team.id, year),
     getThroughWeek(year),
     getTeamBoard(year),
+    getDefaultView(),
   ]);
   const place = (key: "rating" | "grade" | "offense" | "defense" | "specialTeams") =>
     1 + board.filter((t) => (t[key] ?? 0) > (team[key] ?? 0)).length;
@@ -49,6 +50,8 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
     getTeamStats(team.id, year, board),
   ]);
   const why = breakdowns?.[team.id];
+  // The big number is the one the lists open on.
+  const byOverall = current && view === "overall";
   const phases = [
     { label: "Offense", grade: team.offense, rank: place("offense") },
     { label: "Defense", grade: team.defense, rank: place("defense") },
@@ -86,33 +89,29 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
 
       <section className="mt-12 grid gap-x-14 gap-y-10 sm:mt-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div>
-          <h2 className="text-[18px] font-semibold">{current ? "Overall" : `${year} grade`}</h2>
+          <h2 className="text-[18px] font-semibold">
+            {byOverall ? (
+              "Overall"
+            ) : (
+              <>
+                {year} grade
+                {week != null && <span className="font-normal text-soft"> {progress(week).toLowerCase()}</span>}
+              </>
+            )}
+          </h2>
           <div className="mt-2 flex items-end gap-5">
-            <Grade
-              value={current ? team.rating : team.grade}
-              className="text-[104px] sm:text-[132px]"
-            />
+            <Grade value={team[byOverall ? "rating" : "grade"]} className="text-[104px] sm:text-[132px]" />
             <p className="pb-3 text-soft">
               <span className="block text-[24px] font-semibold leading-tight text-ink">
-                {ordinal(place(current ? "rating" : "grade"))}
+                {ordinal(place(byOverall ? "rating" : "grade"))}
               </span>
               of {board.length} teams
             </p>
           </div>
-          {current ? (
-            <>
-              <div className="mb-14 mt-5">
-                <RangeBar rating={team.rating} low={team.low} high={team.high} thick />
-              </div>
-              <div className="flex items-center gap-3 border-t border-line pt-4">
-                <h2 className="grow">
-                  <span className="font-semibold">{year} grade</span>{" "}
-                  <span className="text-soft">{progress(week).toLowerCase()}</span>
-                </h2>
-                <span className="text-[14px] text-soft">{ordinal(place("grade"))}</span>
-                <Grade value={team.grade} className="text-[28px]" />
-              </div>
-            </>
+          {byOverall ? (
+            <div className="mb-14 mt-5">
+              <RangeBar rating={team.rating} low={team.low} high={team.high} thick />
+            </div>
           ) : (
             <dl className="mt-8 flex max-w-[420px] justify-between gap-4 border-t border-line pt-5">
               {phases.map((p) => (
@@ -125,6 +124,16 @@ export async function TeamPage({ abbr, season }: { abbr: string; season?: number
                 </div>
               ))}
             </dl>
+          )}
+          {current && (
+            <div className={`flex items-center gap-3 border-t border-line pt-4 ${byOverall ? "" : "mt-7"}`}>
+              <h2 className="grow">
+                <span className="font-semibold">{byOverall ? `${year} grade` : "Overall"}</span>
+                {byOverall && <span className="text-soft"> {progress(week).toLowerCase()}</span>}
+              </h2>
+              <span className="text-[14px] text-soft">{ordinal(place(byOverall ? "grade" : "rating"))}</span>
+              <Grade value={team[byOverall ? "grade" : "rating"]} className="text-[28px]" />
+            </div>
           )}
         </div>
 
