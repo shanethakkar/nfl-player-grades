@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
-import { PositionWeights } from "@/components/PositionWeights";
-import { BANDS, SCALE_MAX, SCALE_MIN } from "@/lib/grade";
+import { GradeSpread } from "@/components/GradeSpread";
+import { StatStrips } from "@/components/StatStrips";
+import { TwoGrades } from "@/components/TwoGrades";
+import { getNextSeasons, getSpread, getStrips, getTwoGrades, TESTED } from "@/lib/data/how";
+import { getSeasons } from "@/lib/data/seasons";
+import { gradeHex, scalePercent } from "@/lib/grade";
 
 export const metadata: Metadata = {
   title: "How it works",
@@ -12,189 +15,222 @@ export const metadata: Metadata = {
 
 const LINK = "underline decoration-white/30 underline-offset-4 hover:decoration-white";
 
-export default function MethodologyPage() {
+const TEAM_PARTS = [
+  { label: "Offense", share: 55, stats: ["EPA per play", "Success rate"] },
+  { label: "Defense", share: 35, stats: ["EPA per play", "Success rate"] },
+  { label: "Special teams", share: 10, stats: ["EPA per game"] },
+];
+
+/** Games from 2023 to 2026, each picked with only what was known before it (ADR-0039). */
+const WINNERS = [
+  { label: "Coin flip", share: 50 },
+  { label: "NFL Player Grades", share: 66, ours: true },
+  { label: "Betting line", share: 68 },
+];
+
+const BLIND_SPOTS = [
+  {
+    title: "Who made the block",
+    text: "Offensive lines are graded as a unit. Tight ends, backs and receivers get no credit for blocking.",
+  },
+  { title: "Whose fault it was", text: "If a corner is beaten because a safety was late, the corner is charged with the yards." },
+  { title: "Good teammates", text: "A great line and great receivers make a quarterback look better than he would elsewhere." },
+  { title: "Leadership and playing hurt", text: "Neither one is in the data." },
+];
+
+export default async function MethodologyPage() {
+  const [season] = await getSeasons();
+  const [spread, two, strips, next] = await Promise.all([
+    getSpread(season),
+    getTwoGrades(season),
+    getStrips(season),
+    getNextSeasons(),
+  ]);
+  const players = Object.values(spread.counts).reduce((a, b) => a + b, 0);
+
   return (
     <main className="shell pt-6 sm:pt-10">
-      <h1 className="h1 max-w-[16ch]">How the grades work</h1>
+      <h1 className="h1">How the grades work</h1>
 
-      <Section title="The scale">
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {BANDS.map((b, i) => (
-            <li key={b.min} className="rounded-2xl bg-surface p-4">
-              <span className="block h-1.5 rounded-full" style={{ backgroundColor: b.hex }} />
-              <span className="grade mt-4 block text-[24px]" style={{ color: b.hex }}>
-                {i === 0
-                  ? `${b.min}+`
-                  : i === BANDS.length - 1
-                    ? `Under ${BANDS[i - 1].min}`
-                    : `${b.min}–${BANDS[i - 1].min - 1}`}
-              </span>
-              <span className="mt-1.5 block text-[15px] leading-snug text-soft">{b.label}</span>
-            </li>
-          ))}
-        </ul>
+      <Section title="The scale" className="!mt-10 sm:!mt-14">
+        <GradeSpread {...spread} label={`${players} players by ${season} grade. Most fall between 60 and 90.`} />
         <Text>
           <p>
-            Grades run from {SCALE_MIN} to {SCALE_MAX}, and an average starter is a 75. They compare players
-            at the same position in the same season, so a 90 at safety and a 90 at quarterback mean the same
-            distance from the pack. They don&rsquo;t mean the two are worth the same to a team.
+            Players are only compared with others at their position that season. A 90 at safety and a 90 at
+            quarterback aren&rsquo;t worth the same to a team.
           </p>
         </Text>
       </Section>
 
-      <Section title="Overall and season grades">
+      <Section title="Season grade and Overall">
+        <TwoGrades {...two} />
         <Text>
-          <p>
-            A season grade says how a player played that year. It ignores everything before it.
-          </p>
-          <p>
-            Overall is the best estimate of how good he is right now. It uses up to four seasons, counts
-            recent ones more, and trusts a full season more than a partial one. A player with little on record
-            starts near 75 and moves as the evidence builds. A regular keeps his overall through a season he mostly
-            misses.
-          </p>
-          <p>
-            Each overall comes with a likely range. About two times in three, his true level should fall inside it. A
-            wide range means the data can&rsquo;t say much yet.
-          </p>
+          <p>About two times in three, a player&rsquo;s true level should fall inside the shaded range.</p>
         </Text>
       </Section>
 
       <Section title="What counts at each position">
-        <PositionWeights />
+        <StatStrips positions={strips} />
         <Text>
           <p>
-            These weights are my judgment. I compared a short list of options on the 2016 to 2022 seasons,
-            kept the ones that held up best from one half of a season to the other, and checked them on 2023
-            to 2025. Read them as roughly how important each stat is.
+            Small samples are pulled toward the average. Passing, rushing and receiving are adjusted for the
+            defenses faced. Defensive stats aren&rsquo;t adjusted for the offense, because the public numbers
+            are season totals.
+          </p>
+          <p>
+            The weights are my judgment. I kept the ones that held up best from one half of a season to the
+            other on 2016 to 2022, then checked them on 2023 to 2025.
           </p>
         </Text>
       </Section>
 
       <Section title="Team grades">
+        <ul className="space-y-3">
+          {TEAM_PARTS.map((p) => (
+            <li key={p.label} className="grid items-center gap-x-8 gap-y-2 sm:grid-cols-[190px_minmax(0,1fr)]">
+              <span className="flex items-baseline justify-between text-[17px] font-medium">
+                {p.label}
+                <span className="font-semibold tabular-nums">{p.share}%</span>
+              </span>
+              <span className="flex h-14 items-center gap-3 whitespace-nowrap text-[15px]">
+                <span className="flex h-full gap-0.5" style={{ width: `${(p.share / TEAM_PARTS[0].share) * 100}%` }}>
+                  {p.stats.map((s, i) => (
+                    <span
+                      key={s}
+                      className={`flex flex-1 items-center bg-raised ${i === 0 ? "rounded-l-xl" : ""} ${i === p.stats.length - 1 ? "rounded-r-xl" : ""}`}
+                    >
+                      {p.stats.length > 1 && <span className="px-2.5 max-[359px]:text-[13px] sm:px-4">{s}</span>}
+                    </span>
+                  ))}
+                </span>
+                {p.stats.length === 1 && p.stats[0]}
+              </span>
+            </li>
+          ))}
+        </ul>
         <Text>
           <p>
-            A season grade says what a team did that year. It isn&rsquo;t built from its players&rsquo; grades. Offense and defense each
-            average two numbers, both adjusted for opponents: expected points per play, and success rate, the
-            share of plays that improved a team&rsquo;s chance to score.
+            EPA is expected points added. Success rate is the share of plays that improved a team&rsquo;s
+            chance to score. Offense and defense are adjusted for opponents, and player grades don&rsquo;t
+            count.
           </p>
           <p>
-            I tested 29 stats and several machine learning models on how well one half of a team&rsquo;s games
-            predicted the other half. These two together came within a hair of the best model and are much
-            easier to follow.
+            A team&rsquo;s Overall starts from last season, leans on this season more as games are played, and
+            adjusts when the quarterback changes.
           </p>
-          <p>
-            Special teams counts every kick, punt and return. The season grade is 55% offense, 35% defense
-            and 10% special teams. The grades by position on each team page come from its players and don&rsquo;t feed
-            into the team grade.
-          </p>
-          <p>
-            A team&rsquo;s overall says how good it is right now. It starts from last season, leans on this season
-            more as games are played, and adjusts for the current quarterback when he isn&rsquo;t the one who
-            played those games. It comes with a likely range, like a player&rsquo;s. Tested on games from 2023 to
-            2026, it picked 66% of winners. The betting line picked 68%.
-          </p>
-          <p>
-            Each team page splits the overall into points against an average team. A quarterback change gets its own
-            bar when it&rsquo;s worth a point or more. The stats underneath are there for context and don&rsquo;t
-            feed the grade.
-          </p>
-        </Text>
-      </Section>
-
-      <Section title="From a stat to a grade">
-        <Text>
-          <ol className="list-decimal space-y-4 pl-5 marker:text-dim">
-            <li>
-              Stats are measured per play or per snap. Playing time itself counts only for linebackers,
-              cornerbacks and safeties, because it shows trust the other stats miss.
-            </li>
-            <li>
-              Passing, rushing and receiving results are adjusted for the defenses faced. Defensive stats
-              aren&rsquo;t adjusted for the offense, because the public data only comes as season totals.
-            </li>
-            <li>
-              Small samples are pulled toward the average. How hard depends on how steady the stat has proven
-              to be.
-            </li>
-            <li>Each stat is compared with everyone who played enough at the position.</li>
-            <li>The stats are combined using the weights above and placed on the scale.</li>
-          </ol>
         </Text>
       </Section>
 
       <Section title="How well it holds up">
+        <div className="grid gap-x-16 gap-y-12 lg:grid-cols-2">
+          <figure>
+            <figcaption className="text-[17px] font-semibold">Winners picked by team Overall, 2023 to 2026</figcaption>
+            <ul className="mt-6 space-y-5">
+              {WINNERS.map((w) => (
+                <li key={w.label}>
+                  <span className={`flex justify-between ${w.ours ? "font-semibold" : "text-soft"}`}>
+                    {w.label}
+                    <span className="tabular-nums">{w.share}%</span>
+                  </span>
+                  <span className="mt-2 block h-5 rounded-r bg-raised">
+                    <span
+                      className={`block h-full rounded-r ${w.ours ? "bg-ink" : "bg-white/30"}`}
+                      style={{ width: `${w.share}%` }}
+                    />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </figure>
+          <figure>
+            <figcaption className="text-[17px] font-semibold">
+              Players&rsquo; average grade a season later, {TESTED.from} to {TESTED.to}
+            </figcaption>
+            <ul className="mt-6 space-y-[13px]">
+              {next.map((n) => (
+                <li key={n.label} className="grid grid-cols-[132px_minmax(0,1fr)] items-center gap-4">
+                  <span className="whitespace-nowrap text-soft">
+                    Overall <span className="tabular-nums text-ink">{n.label}</span>
+                  </span>
+                  <span className="relative block h-7">
+                    <span className="absolute inset-x-0 top-1/2 h-px bg-white/15" />
+                    <span
+                      className="grade absolute top-1/2 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-[15px] text-page"
+                      style={{ left: `${scalePercent(n.grade)}%`, backgroundColor: gradeHex(n.grade) }}
+                    >
+                      {Math.round(n.grade)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </figure>
+        </div>
         <Text>
           <p>
-            I tested the overall grades by asking them to predict the next season&rsquo;s grade for 2023 to 2025. The
-            correlation was 0.47, where 1 is perfect and 0 is no better than guessing. Using only the previous
-            season&rsquo;s grade gives 0.42.
-          </p>
-          <p>
-            Players change teams, get hurt and age, so nothing predicts the next season closely. Some positions
-            are also harder to judge than others. Kickers, running backs and linebackers swing from year to
-            year, so their overall grades stay closer to 75. Interior linemen and tight ends are the steadiest.
+            Overall correlates with the next season&rsquo;s grade at 0.47. Last season&rsquo;s grade alone
+            manages 0.42. Kickers, running backs and linebackers swing the most from year to year. Interior
+            linemen and tight ends are the steadiest.
           </p>
         </Text>
       </Section>
 
       <Section title="What it can&rsquo;t see">
-        <Text>
-          <ul className="list-disc space-y-4 pl-5 marker:text-dim">
-            <li>
-              Blocking by one player. Offensive lines are graded as a unit, and tight ends, backs and
-              receivers get no credit for blocking.
-            </li>
-            <li>
-              Assignments. If a corner is beaten because a safety was late, the corner is charged with the
-              yards.
-            </li>
-            <li>
-              Teammates. A quarterback with a great line and great receivers looks better than he would
-              elsewhere.
-            </li>
-            <li>Leadership, injuries played through, or anything else that isn&rsquo;t in the data.</li>
-          </ul>
-        </Text>
+        <dl className="grid gap-x-16 gap-y-7 sm:grid-cols-2">
+          {BLIND_SPOTS.map((b) => (
+            <div key={b.title}>
+              <dt className="text-[18px] font-semibold">{b.title}</dt>
+              <dd className="mt-1 max-w-[46ch] text-soft">{b.text}</dd>
+            </div>
+          ))}
+        </dl>
       </Section>
 
-      <Section title="Data and updates">
-        <Text>
-          <p>
-            Play-by-play, rosters and snap counts come from{" "}
-            <a href="https://github.com/nflverse" className={LINK}>
-              nflverse
-            </a>
-            . Tracking stats come from Next Gen Stats, and pressure, coverage and tackling stats from Pro
-            Football Reference. Quarterbacks, backs, receivers, tight ends, kickers and punters go back to
-            2016. Defenders and offensive lines start in 2018.
-          </p>
-          <p>
-            Grades update every Wednesday during the season. All of the{" "}
-            <a href="https://github.com/shanethakkar/nfl-player-grades" className={LINK}>
-              code
-            </a>{" "}
-            is public. See the{" "}
-            <Link href="/players" className={LINK}>
-              current top 100
-            </Link>
-            .
-          </p>
-        </Text>
+      <Section title="Data">
+        <dl>
+          {[
+            { name: "Updated", value: "Every Wednesday during the season" },
+            { name: "Offense, kickers and punters", value: "2016 on" },
+            { name: "Defense and offensive lines", value: "2018 on" },
+            {
+              name: "Play-by-play, rosters and snaps",
+              value: (
+                <a href="https://github.com/nflverse" className={LINK}>
+                  nflverse
+                </a>
+              ),
+            },
+            { name: "Tracking stats", value: "Next Gen Stats" },
+            { name: "Pressure, coverage and tackling", value: "Pro Football Reference" },
+            {
+              name: "Code",
+              value: (
+                <a href="https://github.com/shanethakkar/nfl-player-grades" className={LINK}>
+                  GitHub
+                </a>
+              ),
+            },
+          ].map((d) => (
+            <div key={d.name} className="grid gap-x-8 border-t border-line py-3.5 sm:grid-cols-[320px_minmax(0,1fr)]">
+              <dt className="text-soft">{d.name}</dt>
+              <dd>{d.value}</dd>
+            </div>
+          ))}
+        </dl>
       </Section>
     </main>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, className = "", children }: { title: string; className?: string; children: React.ReactNode }) {
   return (
-    <section className="mt-16 grid gap-x-12 gap-y-6 border-t border-line pt-8 sm:mt-20 lg:grid-cols-[minmax(0,3fr)_minmax(0,9fr)]">
-      <h2 className="text-[24px] font-semibold leading-tight tracking-[-0.015em]">{title}</h2>
-      <div className="min-w-0 space-y-7">{children}</div>
+    <section className={`mt-20 sm:mt-28 ${className}`}>
+      <h2 className="h2 mb-8">{title}</h2>
+      {children}
     </section>
   );
 }
 
 function Text({ children }: { children: React.ReactNode }) {
-  return <div className="max-w-[66ch] space-y-4 text-[17px] leading-relaxed text-ink/90">{children}</div>;
+  return <div className="mt-8 max-w-[66ch] space-y-3 text-[17px] leading-relaxed text-ink/90">{children}</div>;
 }

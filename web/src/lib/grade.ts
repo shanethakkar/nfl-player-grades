@@ -6,7 +6,7 @@ export const AVERAGE = 75;
 
 /** Colour bands, best first. `label` is how the band reads in words. */
 export const BANDS = [
-  { min: 90, hex: "#34d399", label: "Among the best in the league" },
+  { min: 90, hex: "#34d399", label: "Among the best" },
   { min: 80, hex: "#4ade80", label: "Clearly above average" },
   { min: 72, hex: "#a3e635", label: "Average starter" },
   { min: 65, hex: "#facc15", label: "Below-average starter" },
