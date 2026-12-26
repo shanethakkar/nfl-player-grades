@@ -10,9 +10,11 @@ import { nickname } from "@/lib/teams";
 
 import { DataTable } from "./DataTable";
 import { Grade } from "./Grade";
+import { Strip, stripPlace } from "./Strip";
 
 const CHART_HEIGHT = 200;
 const COLUMN = 52;
+const STAT_ROW = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-1.5 sm:grid-cols-[200px_minmax(0,1fr)_84px]";
 
 /**
  * Season grades over time. Picking a season shows what went into its grade.
@@ -77,7 +79,7 @@ export function SeasonExplorer({ seasons, latestShown }: { seasons: PlayerSeason
                   key={`${x.season}-${x.position}`}
                   type="button"
                   aria-pressed={x.i === picked}
-                  aria-label={`${x.season} ${positionInfo(x.position).one}, grade ${Math.round(x.grade)}`}
+                  aria-label={`Grade ${Math.round(x.grade)}, ${x.season}, ${positionInfo(x.position).one}`}
                   onClick={() => setPicked(x.i)}
                   className={`relative rounded-2xl transition-colors ${x.i === picked ? "bg-white/10" : "hover:bg-white/5"}`}
                 >
@@ -93,7 +95,7 @@ export function SeasonExplorer({ seasons, latestShown }: { seasons: PlayerSeason
                     >
                       {Math.round(x.grade)}
                     </span>
-                  </span>
+                  </span>{" "}
                   <span
                     className={`block pb-2.5 text-[14px] tabular-nums ${x.i === picked ? "font-semibold text-ink" : "text-soft"}`}
                   >
@@ -138,51 +140,50 @@ export function SeasonExplorer({ seasons, latestShown }: { seasons: PlayerSeason
         </div>
 
         <div>
-          <h3 className="flex justify-between border-b border-line pb-3 text-[18px] font-semibold">
-            What&rsquo;s in his {s.season} grade
-            <span className="text-[14px] font-normal text-soft">{info.many} he beats</span>
-          </h3>
-          <ul>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+            <h3 className="text-[18px] font-semibold">What&rsquo;s in his {s.season} grade</h3>
+            <span className="flex items-center gap-2 text-[14px] text-soft">
+              <span aria-hidden className="flex gap-[3px]">
+                {[0, 1, 2].map((i) => (
+                  <span key={i} className="h-3 w-0.5 bg-white/40" />
+                ))}
+              </span>
+              Ranked {info.many.toLowerCase()}
+            </span>
+          </div>
+          <div aria-hidden className={`${STAT_ROW} mt-4 text-[14px] text-soft`}>
+            <span className="max-sm:col-span-2 sm:col-start-2">
+              <span className="block w-fit -translate-x-1/2" style={{ marginLeft: `${stripPlace(AVERAGE)}%` }}>
+                Average
+              </span>
+            </span>
+          </div>
+          <ul className="mt-1.5 border-t border-line">
             {parts
               .filter(({ name }) => s.stats[name])
               .map(({ name, share }) => {
                 const c = COMPONENTS[name];
                 const v = s.stats[name];
                 return (
-                  <li
-                    key={name}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2.5 border-b border-line py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
-                  >
+                  <li key={name} className={`${STAT_ROW} items-center border-b border-line py-3`}>
                     <div>
-                      <div className="flex items-baseline justify-between gap-4 font-medium">
-                        {c.label}
-                        <span className="tabular-nums text-soft max-sm:hidden">{c.format(v.value)}</span>
-                      </div>
-                      <div className="advanced-only flex justify-between gap-4 text-[15px] text-soft">
-                        <span>
-                          {[c.short !== c.label && c.short, complete && `${Math.round(share * 100)}% of grade`]
-                            .filter(Boolean)
-                            .join(", ")}
-                        </span>
-                        {v.rank && <span className="shrink-0 max-sm:hidden">{`${ordinal(v.rank)} of ${v.of}`}</span>}
-                      </div>
-                    </div>
-                    <span className="text-right tabular-nums text-soft sm:hidden">
-                      <span className="block">{c.format(v.value)}</span>
-                      {v.rank && <span className="advanced-only block text-[15px]">{`${ordinal(v.rank)} of ${v.of}`}</span>}
-                    </span>
-                    <div className="flex items-center gap-3 max-sm:col-span-2">
-                      <span className="relative h-2 grow overflow-hidden rounded-full bg-raised">
-                        <span
-                          className="absolute inset-0 origin-left rounded-full transition-transform duration-500 ease-in-out motion-reduce:transition-none"
-                          style={{
-                            transform: `scaleX(${Math.max(v.beats, 1) / 100})`,
-                            backgroundColor: gradeHex(v.grade),
-                          }}
-                        />
+                      <span className="block font-medium">{c.label}</span>
+                      <span className="advanced-only block text-[15px] leading-snug text-soft">
+                        {[c.short !== c.label && c.short, complete && `${Math.round(share * 100)}% of grade`]
+                          .filter(Boolean)
+                          .join(", ")}
                       </span>
-                      <span className="w-11 text-right text-[15px] font-medium tabular-nums">{v.beats}%</span>
                     </div>
+                    <Strip
+                      field={v.field}
+                      mine={v.grade}
+                      weight={share / parts[0].share}
+                      className="max-sm:order-last max-sm:col-span-2"
+                    />
+                    <span className="text-right leading-snug tabular-nums">
+                      <span className="block font-medium">{c.format(v.value)}</span>
+                      {v.rank && <span className="block text-[15px] text-soft">{`${ordinal(v.rank)} of ${v.field.length}`}</span>}
+                    </span>
                   </li>
                 );
               })}

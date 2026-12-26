@@ -1,7 +1,7 @@
 import { memoizeForBuild } from "@/lib/build-memo";
 import { sql } from "@/lib/db";
 import { GAME_COLUMNS, position } from "@/lib/positions";
-import { direction } from "@/lib/scale";
+import { direction, zToGrade } from "@/lib/scale";
 
 import { type StatValue, toStats } from "./board";
 import { toBox, toMore } from "./box";
@@ -29,8 +29,8 @@ export type PlayerSeason = {
   field: number;
   /** Seasons the rating rests on. */
   box: Record<string, number | null>;
-  /** `beats` is a percent of ranked players; `rank` is his place among `of` of them. */
-  stats: Record<string, StatValue & { beats: number; rank: number | null; of: number }>;
+  /** `field` is every ranked player's result on the grade scale. `rank` is null in a season with limited snaps. */
+  stats: Record<string, StatValue & { rank: number | null; field: number[] }>;
   /** Offense only. Empty for everyone else. */
   games: Omit<Game, "season">[];
 };
@@ -75,15 +75,11 @@ const peerScores = once(async () => {
   return new Map(rows.map((r) => [`${r.season} ${r.name}`, r.zs.map(Number)]));
 });
 
-/** Percent of ranked players this score beats, and its rank among them if he is one. */
-function against(peers: number[] | undefined, z: number, sign: 1 | -1, ranked: boolean) {
-  if (!peers?.length) return { beats: 50, rank: null, of: 0 };
-  const worse = peers.filter((p) => p * sign < z * sign).length;
-  const same = peers.filter((p) => p === z).length;
+/** The ranked players on the grade scale, and this score's rank among them if he is one. */
+function against(peers: number[] = [], z: number, sign: 1 | -1, ranked: boolean) {
   return {
-    beats: Math.round((100 * worse) / Math.max(1, peers.length - (same > 0 ? 1 : 0))),
-    rank: ranked ? 1 + peers.length - worse - same : null,
-    of: peers.length,
+    field: peers.map((p) => Math.round(zToGrade(p * sign) * 10) / 10),
+    rank: ranked ? 1 + peers.filter((p) => p * sign > z * sign).length : null,
   };
 }
 

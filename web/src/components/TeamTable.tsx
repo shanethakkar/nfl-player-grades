@@ -6,8 +6,8 @@ import { useLayoutEffect, useMemo, useState } from "react";
 
 import type { TeamRow } from "@/lib/data/team";
 import type { Breakdown, Rates } from "@/lib/data/team-why";
-import { getDetail, useDetail } from "@/lib/detail";
-import { gradeHex } from "@/lib/grade";
+import { getDetail, setAdvanced, useDetail } from "@/lib/detail";
+import { AVERAGE, fmtGrade, gradeHex } from "@/lib/grade";
 import { teamHref } from "@/lib/paths";
 import { record } from "@/lib/record";
 import { zToGrade } from "@/lib/scale";
@@ -16,9 +16,9 @@ import { nickname } from "@/lib/teams";
 import { readUrl, writeUrl } from "@/lib/url-state";
 
 import { pointsHex } from "./Breakdown";
-import { DetailToggle } from "./DetailToggle";
 import { Grade } from "./Grade";
 import { TeamLogo } from "./TeamLogo";
+import { TeamMap } from "./TeamMap";
 
 type Key = "rating" | "grade" | "offense" | "defense" | "specialTeams" | "wins" | "pointDiff" | Rate;
 type Rate = "offenseEpa" | "offenseSuccess" | "defenseEpa" | "defenseSuccess" | "stEpa";
@@ -83,6 +83,7 @@ export function TeamTable({
     inDetail ? [lead, ...RATES, RECORD] : [lead, ...PHASES, RECORD, ...(why ? [] : [POINT_DIFF])];
   const columns = columnsFor(advanced);
   const [conference, setConference] = useState<Conference>("All");
+  const [map, setMap] = useState(false);
   const [picked, setSort] = useState<{ key: Key; asc: boolean }>({ key: lead.key, asc: false });
   // Basic and advanced have different columns, so a sort can lose its column.
   const sort = columns.some((c) => c.key === picked.key) ? picked : { key: lead.key, asc: false };
@@ -90,10 +91,16 @@ export function TeamTable({
     const url = readUrl();
     const side = url.get("conference");
     if (side === "AFC" || side === "NFC") setConference(side);
+    setMap(url.get("show") === "map");
     const column = columnsFor(getDetail() === "advanced").find((c) => c.key === url.get("sort"));
     if (column) setSort({ key: column.key, asc: url.get("order") === "asc" });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
   }, []);
+  const show = (view: "Basic" | "Advanced" | "Map") => {
+    setMap(view === "Map");
+    writeUrl({ show: view === "Map" ? "map" : null });
+    if (view !== "Map") setAdvanced(view === "Advanced");
+  };
   const filterBy = (c: Conference) => {
     setConference(c);
     writeUrl({ conference: c === "All" ? null : c });
@@ -206,9 +213,35 @@ export function TeamTable({
             </button>
           ))}
         </div>
-        <DetailToggle />
+        <div role="group" aria-label="View" className="flex gap-1.5">
+          {(["Basic", "Advanced", "Map"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={map ? v === "Map" : v === (advanced ? "Advanced" : "Basic")}
+              onClick={() => show(v)}
+              className="control px-4 max-[359px]:px-3 max-[359px]:text-[14px]"
+            >
+              {v}
+            </button>
+          ))}
+        </div>
       </div>
-      <table className="mt-4 w-full table-fixed border-collapse text-left">
+      {map && (
+        <TeamMap
+          teams={rows.map((t) => ({
+            team: t,
+            offense: value(t, "offense"),
+            defense: value(t, "defense"),
+            faded: conference !== "All" && t.conference !== conference,
+          }))}
+          average={why ? 0 : AVERAGE}
+          format={(v) => (why ? signed(v, 1) : fmtGrade(v))}
+          season={season}
+          latest={latest}
+        />
+      )}
+      <table className={`mt-4 w-full table-fixed border-collapse text-left ${map ? "hidden" : ""}`}>
         <colgroup>
           <col className="w-6 max-[379px]:hidden sm:w-12" />
           <col />
