@@ -28,7 +28,8 @@ doc summarizes the shape and relationships; read the SQL for exact types and ind
   receiver charting counts and PFR rush advanced stats, one row per player per
   REG week. Graders sum them over the season; the evaluation harness sums odd
   and even weeks separately (ADR-0029). They replace the season-grain
-  `ftn_receiving_charting` and `pfr_rb_rush`, which nothing writes any more
+  `ftn_receiving_charting`, which nothing writes any more, and take the odd/even
+  splits from `pfr_rb_rush`, which holds PFR's season totals (ADR-0040)
   and a later migration drops. The migration creates them empty: after
   applying it to a database, run `nflgrades ingest pfr-rb-rush` (2018+) and
   `nflgrades ingest ftn-receiving` (2022+) for every season before grading,

@@ -89,6 +89,8 @@ SourceName = Literal[
     "ftn",  # FTN charting
     "pfr_advstats_def",  # PFR advanced defensive coverage stats (CBs, 2018+)
     "pfr_advstats_rush",  # PFR advanced rushing stats (RBs, 2018+) — yards after contact, broken tackles
+    "pfr_season_def",  # PFR season totals: defense (corrects the per-game rows, ADR-0040)
+    "pfr_season_rush",  # PFR season totals: rushing
     "nflvs_player_stats",  # nflverse weekly player stats (def_pass_defended for PBU)
     "schedules",  # game schedule + results (team records, last completed week)
 ]
@@ -189,6 +191,18 @@ def _build_registry() -> dict[str, SourceSpec]:
         "pfr_advstats_rush": SourceSpec(
             season_keyed=True,
             fetch=lambda s: nfl.load_pfr_advstats(stat_type="rush", seasons=[s]),
+        ),
+        "pfr_season_def": SourceSpec(
+            season_keyed=True,
+            fetch=lambda s: nfl.load_pfr_advstats(
+                stat_type="def", seasons=[s], summary_level="season"
+            ),
+        ),
+        "pfr_season_rush": SourceSpec(
+            season_keyed=True,
+            fetch=lambda s: nfl.load_pfr_advstats(
+                stat_type="rush", seasons=[s], summary_level="season"
+            ),
         ),
         "nflvs_player_stats": SourceSpec(
             season_keyed=True,

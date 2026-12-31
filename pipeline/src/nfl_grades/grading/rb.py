@@ -204,17 +204,26 @@ _FEATURES_SQL = text(f"""
         GROUP BY player_id
     ),
     pfr_rush_agg AS (
-        -- PFR rush advanced stats (2018+), one row per week. We derive
+        -- PFR rush advanced stats (2018+): season totals (ADR-0040), or the
+        -- weekly rows for an odd/even-week split or a player without totals.
+        -- We derive
         -- yards_after_contact_per_carry from PFR's own carries (which may
         -- differ slightly from rush_agg.n_carries due to PFR/PBP coverage
         -- differences). Pre-2018 LEFT JOIN returns NULL → component drops
         -- out of the composite.
         SELECT player_id,
+               carries             AS pfr_carries,
+               yards_after_contact
+        FROM pfr_rb_rush
+        WHERE season = :season AND CAST(:week_parity AS INTEGER) IS NULL
+        UNION ALL
+        SELECT player_id,
                SUM(carries)             AS pfr_carries,
                SUM(yards_after_contact) AS yards_after_contact
         FROM pfr_rb_rush_weekly
-        WHERE season = :season
-          AND {WEEK_PARITY_SQL}
+        WHERE season = :season AND {WEEK_PARITY_SQL}
+          AND (CAST(:week_parity AS INTEGER) IS NOT NULL
+               OR player_id NOT IN (SELECT player_id FROM pfr_rb_rush WHERE season = :season))
         GROUP BY player_id
     )
     SELECT

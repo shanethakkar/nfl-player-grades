@@ -77,7 +77,20 @@ def _schedule(completed_weeks: int) -> pl.DataFrame:
     weeks = np.repeat(np.arange(1, 6), 16)
     result = np.where(weeks <= completed_weeks, 3.0, np.nan)
     result[np.flatnonzero(weeks == completed_weeks + 1)[:5]] = 7.0  # next week under way
-    return pl.DataFrame({"game_type": ["REG"] * len(weeks), "week": weeks, "result": result})
+    teams = [f"T{i}" for i in range(32)]
+    return pl.DataFrame(
+        {
+            "game_type": ["REG"] * len(weeks),
+            "week": weeks,
+            "result": result,
+            "home_team": teams[::2] * 5,
+            "away_team": teams[1::2] * 5,
+        }
+    )
+
+
+def _pfr_totals(games: int) -> pl.DataFrame:
+    return pl.DataFrame({"tm": ["T0", "T1", "2TM"], "g": [games, 3, 9]})
 
 
 def _weekly_rows(through_week: int) -> pl.DataFrame:
@@ -98,6 +111,8 @@ def fake_sources(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, i
             for source, week in through.items()
         }
         specs["schedules"] = SourceSpec(season_keyed=True, fetch=lambda _s: _schedule(3))
+        for source in weekly.PFR_SEASON_SOURCES:
+            specs[source] = SourceSpec(season_keyed=True, fetch=lambda _s: _pfr_totals(3))
         return specs
 
     monkeypatch.setattr(_cache, "_get_sources", registry)
@@ -173,6 +188,19 @@ class TestRun:
         monkeypatch.setattr(_cache, "_get_sources", lambda: registry)
         calls: list[str] = []
         with pytest.raises(SourceLagError, match="ngs_rushing"):
+            weekly.run(SEASON, ingest=[_record(calls, "a")], grade=lambda _s: None)
+        assert calls == []
+
+    def test_pfr_season_totals_that_include_the_next_week_fail(
+        self, local_db: None, fake_sources: dict[str, int], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        registry = _cache._get_sources()
+        registry["pfr_season_def"] = SourceSpec(
+            season_keyed=True, fetch=lambda _s: _pfr_totals(4)
+        )
+        monkeypatch.setattr(_cache, "_get_sources", lambda: registry)
+        calls: list[str] = []
+        with pytest.raises(SourceLagError, match="pfr_season_def"):
             weekly.run(SEASON, ingest=[_record(calls, "a")], grade=lambda _s: None)
         assert calls == []
 

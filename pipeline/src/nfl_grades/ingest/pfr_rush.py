@@ -1,6 +1,7 @@
-"""Ingest PFR advanced rushing stats for RBs into pfr_rb_rush_weekly.
+"""Ingest PFR advanced rushing stats for RBs: pfr_rb_rush_weekly and pfr_rb_rush.
 
-Source: ``pfr_advstats_rush`` (per-game rows; one row per RB and REG week).
+Sources: ``pfr_advstats_rush`` (per-game rows; one row per RB and REG week) and
+``pfr_season_rush`` (season totals, which correct the per-game rows, ADR-0040).
 Columns of interest:
   - rushing_yards_after_contact: post-contact yards in the game
   - rushing_yards_before_contact: total pre-contact yards (mostly OL signal)
@@ -8,7 +9,7 @@ Columns of interest:
   - carries: rush attempts (denominator for per-carry rates)
 
 Used by RB v1.4+ grading (ADR-0014 revision) — `rb_yards_after_contact_per_carry`
-component, which sums the weeks over the season. The evaluation harness
+component, which reads the season totals. The evaluation harness
 sums odd and even weeks separately (ADR-0029).
 
 Coverage begins 2018 (PFR per-player data limitation).
@@ -25,6 +26,7 @@ from sqlalchemy.engine import Connection
 
 from nfl_grades.db import get_engine, pipeline_run
 from nfl_grades.ingest._cache import cache_or_fetch
+from nfl_grades.ingest._pfr_totals import RUSH_TOTALS, restate
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +66,9 @@ def run(season: int, *, refresh: bool = False) -> RunResult:
         )
 
     pfr_df = cache_or_fetch("pfr_advstats_rush", season=season, refresh=refresh)
+    totals = cache_or_fetch("pfr_season_rush", season=season, refresh=refresh)
     pfr_agg = _aggregate_pfr(pfr_df, season)
+    season_agg = restate(_season_sums(pfr_agg), totals, _RUSH_SUM_COLS, RUSH_TOTALS)
 
     engine = get_engine()
     with pipeline_run("ingest:pfr_rb_rush_weekly", season=season) as handle:
@@ -74,6 +78,7 @@ def run(season: int, *, refresh: bool = False) -> RunResult:
                 pfr_agg, season, pfr_to_player
             )
             written = _upsert(conn, rows, season)
+            _upsert_season(conn, _season_rows(season_agg, season, pfr_to_player), season)
 
         result = RunResult(
             season=season,
@@ -119,6 +124,25 @@ def _aggregate_pfr(df_raw: pd.DataFrame, season: int) -> pd.DataFrame:
         out: (src, "sum") for src, out in _RUSH_SUM_COLS.items()
     }
     return df.groupby(["pfr_player_id", "week"]).agg(**agg_dict).reset_index()
+
+
+def _season_sums(weekly: pd.DataFrame) -> pd.DataFrame:
+    """Per-week rows summed to one row per player."""
+    columns = {name: (name, "sum") for name in _RUSH_SUM_COLS.values()}
+    return weekly.groupby("pfr_player_id").agg(games=("week", "nunique"), **columns).reset_index()
+
+
+def _season_rows(
+    season_agg: pd.DataFrame, season: int, pfr_to_player: dict[str, tuple[int, str]]
+) -> list[dict[str, object]]:
+    """Season totals for the RBs, ready to insert."""
+    rows: list[dict[str, object]] = []
+    for row in season_agg.to_dict("records"):
+        player_id, position = pfr_to_player.get(str(row["pfr_player_id"]), (None, None))
+        if position in _RB_POSITIONS:
+            totals = {name: int(row[name]) for name in ("games", *_RUSH_SUM_COLS.values())}
+            rows.append({"player_id": player_id, "season": season, **totals})
+    return rows
 
 
 def _pfr_to_player_lookup(
@@ -216,6 +240,24 @@ def _upsert(conn: Connection, rows: list[dict[str, object]], season: int) -> int
     if rows:
         conn.execute(_INSERT_SQL, rows)
     return len(rows)
+
+
+def _upsert_season(conn: Connection, rows: list[dict[str, object]], season: int) -> None:
+    conn.execute(text("DELETE FROM pfr_rb_rush WHERE season = :season"), {"season": season})
+    if rows:
+        conn.execute(
+            text(
+                """
+                INSERT INTO pfr_rb_rush
+                    (player_id, season, games, carries,
+                     yards_after_contact, yards_before_contact, broken_tackles)
+                VALUES
+                    (:player_id, :season, :games, :carries,
+                     :yards_after_contact, :yards_before_contact, :broken_tackles)
+                """
+            ),
+            rows,
+        )
 
 
 __all__ = ["PFR_RB_RUSH_MIN_SEASON", "RunResult", "run"]

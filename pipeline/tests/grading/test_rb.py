@@ -399,21 +399,27 @@ class TestExtractFeatures:
         odd = extract_features(conn, 2024, low_bar, week_parity=1).set_index("player_id")
         even = extract_features(conn, 2024, low_bar, week_parity=0).set_index("player_id")
 
-        counts = ["n_carries", "n_targets", "n_rec_with_xyac", "n_pfr_carries", "n_fumbles"]
+        counts = ["n_carries", "n_targets", "n_rec_with_xyac", "n_fumbles"]
         both = full.index.intersection(odd.index).intersection(even.index)
         assert len(both) >= 60
         pd.testing.assert_frame_equal(
             odd.loc[both, counts] + even.loc[both, counts], full.loc[both, counts]
         )
-        # Yards after contact sums per week, so the halves pool to the season.
-        yac = (
-            odd.loc[both, "yards_after_contact_per_carry"] * odd.loc[both, "n_pfr_carries"]
-            + even.loc[both, "yards_after_contact_per_carry"] * even.loc[both, "n_pfr_carries"]
-        ) / full.loc[both, "n_pfr_carries"]
+        # PFR's season totals correct its weekly rows (ADR-0040), so the halves
+        # pool to the weekly sums, not to the full season's number.
+        weekly = pd.read_sql(
+            text(
+                "SELECT player_id, SUM(yards_after_contact) AS yards"
+                " FROM pfr_rb_rush_weekly WHERE season = 2024 GROUP BY player_id"
+            ),
+            conn,
+        ).set_index("player_id")["yards"]
+        halves = sum(
+            half.loc[both, "yards_after_contact_per_carry"] * half.loc[both, "n_pfr_carries"]
+            for half in (odd, even)
+        ).dropna()
         pd.testing.assert_series_equal(
-            yac.dropna(),
-            full.loc[both, "yards_after_contact_per_carry"].dropna(),
-            check_names=False,
+            halves, weekly.loc[halves.index].astype(float), check_names=False
         )
 
     def test_half_season_ryoe_comes_from_weekly_ngs_rows(self, conn, has_2024_rb_data) -> None:

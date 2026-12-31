@@ -33,6 +33,7 @@ from sqlalchemy.engine import Connection
 
 from nfl_grades.db import get_engine, pipeline_run
 from nfl_grades.ingest._cache import cache_or_fetch
+from nfl_grades.ingest._pfr_totals import DEF_TOTALS, restate
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +77,8 @@ def run(season: int, *, refresh: bool = False) -> RunResult:
         )
 
     df_raw = cache_or_fetch("pfr_advstats_def", season=season, refresh=refresh)
-    df_agg = _aggregate(df_raw, season)
+    totals = cache_or_fetch("pfr_season_def", season=season, refresh=refresh)
+    df_agg = restate(_aggregate(df_raw, season), totals, _SUM_COLS, DEF_TOTALS)
     ps_df = cache_or_fetch("nflvs_player_stats", season=season, refresh=refresh)
 
     engine = get_engine()

@@ -23,6 +23,7 @@ pipeline stays pandas-native.
 | Players (master)    | `load_players`                 | Stable IDs, draft info, biographical   |
 | Schedules           | `load_schedules`               | Opponent + game context for adjustment |
 | PFR adv. def. stats | `load_pfr_advstats(stat_type="def")` | CB coverage metrics (2018+): targets, comp%, YAC, TDs, PBUs, INTs, slot% → `pfr_def_coverage` |
+| PFR season totals | `load_pfr_advstats(summary_level="season")` (def, rush) | Replaces the per-game sums, which drop games and miss corrections ([ADR-0040](adr/0040-pfr-season-totals.md)) |
 
 `nflreadpy` is a superset of `nfl_data_py`'s coverage; if you need
 something not listed above (contracts, injuries, draft picks, officials,

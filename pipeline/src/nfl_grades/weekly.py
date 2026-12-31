@@ -7,7 +7,8 @@ One command, in dependency order, with fresh data:
        every week-keyed source there (``_cache.capped_at_week``), so a run
        on a Friday doesn't pick up Thursday night's game.
     3. Refuse to write anything unless every source is through that week,
-       and no season summary (NGS week 0) already includes the next one.
+       and no season summary (NGS week 0, PFR season totals) already
+       includes the next one.
        ``allow_summary_ahead`` downgrades only the season-summary check to
        a warning, for a one-off run between Thursday and Monday night: RB
        RYOE and WR/TE separation then include the games already played in
@@ -30,6 +31,7 @@ from dataclasses import dataclass
 from nfl_grades.db import get_engine, pipeline_run
 from nfl_grades.ingest import _cache
 from nfl_grades.ingest._cache import SourceName, cache_or_fetch
+from nfl_grades.ingest._pfr_totals import games_ahead
 from nfl_grades.ingest._weeks import (
     SourceLagError,
     check_alignment,
@@ -47,6 +49,9 @@ TEAM_GRADES_MIN_SEASON = 2018
 NGS_MIN_SEASON = 2016
 PFR_MIN_SEASON = 2018
 FTN_MIN_SEASON = 2022
+
+# PFR season totals (ADR-0040): no weeks to cap, so checked by games played.
+PFR_SEASON_SOURCES: tuple[SourceName, ...] = ("pfr_season_def", "pfr_season_rush")
 
 
 @dataclass(frozen=True)
@@ -189,6 +194,14 @@ def run(
             for source in aligned_sources(season)
             if summary_ahead(cache_or_fetch(source, season, refresh=True), season, through_week)
         ]
+        if season >= PFR_MIN_SEASON:
+            ahead += [
+                source
+                for source in PFR_SEASON_SOURCES
+                if games_ahead(
+                    cache_or_fetch(source, season, refresh=True), schedule, through_week
+                )
+            ]
         if ahead:
             message = (
                 f"{', '.join(ahead)} season summaries already include games after week "

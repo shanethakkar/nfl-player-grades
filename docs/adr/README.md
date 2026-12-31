@@ -78,3 +78,4 @@ ADR. If it took more than 5 minutes of thought, write one.
 | 0037 | Team grades: half players, half results | Superseded by 0038 |
 | 0038 | Team grades from results | Accepted |
 | 0039 | A team Overall beside the season grade | Accepted |
+| 0040 | Grade PFR stats from its season totals | Accepted |

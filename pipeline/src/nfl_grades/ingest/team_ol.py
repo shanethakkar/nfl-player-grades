@@ -41,7 +41,8 @@ def run(season: int, *, refresh: bool = False) -> RunResult:
     pfr_rush = cache_or_fetch("pfr_advstats_rush", season=season, refresh=refresh)
 
     pbp_agg = _aggregate_pbp(pbp, season)
-    rush_agg = _aggregate_pfr_rush(pfr_rush, season)
+    totals = cache_or_fetch("pfr_season_rush", season=season, refresh=refresh)
+    rush_agg = _restate_before_contact(_aggregate_pfr_rush(pfr_rush, season), totals)
     merged = pbp_agg.merge(rush_agg, on="posteam", how="left")
 
     engine = get_engine()
@@ -129,6 +130,17 @@ def _aggregate_pfr_rush(pfr_rush: pd.DataFrame, season: int) -> pd.DataFrame:
         .rename(columns={team_col: "posteam"})
     )
     return agg
+
+
+def _restate_before_contact(agg: pd.DataFrame, totals: pd.DataFrame) -> pd.DataFrame:
+    """Use PFR's season totals per team; the per-game rows drop some games
+    (ADR-0040). A traded player has one row per team, so rows add up."""
+    by_team = totals.groupby("tm")["ybc"].sum()
+    out = agg.copy()
+    out["yards_before_contact"] = (
+        out["posteam"].map(by_team).fillna(out["yards_before_contact"])
+    )
+    return out
 
 
 def _abbr_to_team_lookup(conn: Connection) -> dict[str, int]:
