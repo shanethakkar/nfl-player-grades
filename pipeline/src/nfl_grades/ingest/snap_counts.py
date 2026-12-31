@@ -48,6 +48,7 @@ from sqlalchemy.engine import Connection
 
 from nfl_grades.db import pipeline_run, transaction
 from nfl_grades.ingest._cache import cache_or_fetch
+from nfl_grades.ingest._positions import two_way_position
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +91,7 @@ def run(season: int, *, refresh: bool = False, conn: Connection | None = None) -
             pfr_to_player_id = _pfr_to_player_id(conn)
             agg_rows, skipped_no_match = _aggregate(df_reg, season, pfr_to_player_id)
             updated = _update_player_seasons(conn, agg_rows, season)
+            _correct_two_way_players(conn, season)
             _replace_team_snaps(
                 conn, _split_by_team(df_reg, season, pfr_to_player_id, _team_ids(conn)), season
             )
@@ -207,6 +209,32 @@ def _split_by_team(
         }
         for r in totals.itertuples()
     ]
+
+
+def _correct_two_way_players(conn: Connection, season: int) -> None:
+    """Move players to the side of the ball they actually played; see ``two_way_position``."""
+    rows = conn.execute(
+        text("""
+            SELECT ps.player_id, ps.position_played, p.position,
+                   ps.snaps_offense, ps.snaps_defense
+            FROM player_seasons ps JOIN players p USING (player_id)
+            WHERE ps.season = :season AND ps.position_played <> p.position
+        """),
+        {"season": season},
+    ).all()
+    moves = [
+        {"player_id": player_id, "season": season, "position": position}
+        for player_id, listed, main, offense, defense in rows
+        if (position := two_way_position(listed, main, offense, defense)) != listed
+    ]
+    if moves:
+        conn.execute(
+            text("""
+                UPDATE player_seasons SET position_played = :position
+                WHERE player_id = :player_id AND season = :season
+            """),
+            moves,
+        )
 
 
 def _replace_team_snaps(conn: Connection, rows: list[dict[str, object]], season: int) -> None:
