@@ -27,6 +27,11 @@ export function SiteFooter() {
         </div>
         <ul className="flex shrink-0 gap-6 sm:self-end">
           <li>
+            <Link href="/pro-bowl" className={LINK}>
+              Pro Bowl
+            </Link>
+          </li>
+          <li>
             <Link href="/methodology" className={LINK}>
               How it works
             </Link>

@@ -23,6 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const paths = [
     "/",
     "/methodology",
+    "/pro-bowl",
     ...(["overall", ...seasons] as View[]).map((v) => boardHref(null, short(v))),
     // Lines have no Overall. Their latest season is always the bare address.
     ...now.filter((p) => p !== "OL").map((p) => boardHref(p, short("overall"))),
