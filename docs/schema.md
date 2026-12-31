@@ -26,11 +26,11 @@ doc summarizes the shape and relationships; read the SQL for exact types and ind
   (e.g. TE `te_target_earn_rate` for `blocking_te` rows; ADR-0016).
 - **`ftn_receiving_weekly`**, **`pfr_rb_rush_weekly`** (migration 0028): FTN
   receiver charting counts and PFR rush advanced stats, one row per player per
-  REG week. Graders sum them over the season; the evaluation harness sums odd
-  and even weeks separately (ADR-0029). They replace the season-grain
-  `ftn_receiving_charting`, which nothing writes any more, and take the odd/even
-  splits from `pfr_rb_rush`, which holds PFR's season totals (ADR-0040)
-  and a later migration drops. The migration creates them empty: after
+  REG week, which the evaluation harness splits into odd and even weeks
+  (ADR-0029). Graders sum the FTN rows over the season, replacing
+  `ftn_receiving_charting`, which nothing writes any more and a later
+  migration drops. For backs they read **`pfr_rb_rush`**, PFR's own season
+  totals (ADR-0040). The migration creates the weekly tables empty: after
   applying it to a database, run `nflgrades ingest pfr-rb-rush` (2018+) and
   `nflgrades ingest ftn-receiving` (2022+) for every season before grading,
   or yards after contact and drop rate silently drop out of the Composites.
