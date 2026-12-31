@@ -245,3 +245,24 @@ def season_dl_position(
     if master in _DL_INTERIOR and pff == _PFF_INTERIOR:
         return "iDL"
     return roster_position
+
+
+_OFFENSE: Final[frozenset[str]] = frozenset({"QB", "RB", "WR", "TE", "OL"})
+_DEFENSE: Final[frozenset[str]] = frozenset({"iDL", "EDGE", "LB", "CB", "S"})
+
+
+def two_way_position(
+    listed: str, main: str, snaps_offense: int, snaps_defense: int
+) -> str:
+    """The position to grade a player who is listed on one side and plays the other.
+
+    A roster gives each player one position a season. Travis Hunter was listed
+    at WR in 2026 but played 770 snaps at corner and 97 on offense, so he had no
+    grade. A player takes his ``main`` position when it is on the side of the
+    ball where he had more snaps and his ``listed`` one isn't.
+    """
+    if snaps_defense > snaps_offense and listed in _OFFENSE and main in _DEFENSE:
+        return main
+    if snaps_offense > snaps_defense and listed in _DEFENSE and main in _OFFENSE:
+        return main
+    return listed

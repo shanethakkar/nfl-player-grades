@@ -13,6 +13,7 @@ from nfl_grades.ingest._positions import (
     UnknownPositionError,
     canonical_position,
     season_dl_position,
+    two_way_position,
 )
 
 
@@ -192,3 +193,23 @@ class TestCanonicalSet:
         ]
         outputs = {canonical_position(g, p) for g, p in cases}
         assert outputs == set(CANONICAL_POSITIONS)
+
+
+class TestTwoWayPosition:
+    """A player listed on one side of the ball who plays the other."""
+
+    @pytest.mark.parametrize(
+        ("listed", "main", "offense", "defense", "expected"),
+        [
+            ("WR", "CB", 97, 770, "CB"),  # Travis Hunter, 2026
+            ("WR", "CB", 324, 162, "WR"),  # Travis Hunter, 2025
+            ("LB", "RB", 130, 0, "RB"),  # Jason Cabinda, 2020
+            ("RB", "RB", 100, 200, "RB"),  # no defensive position to take
+            ("S", "CB", 0, 900, "S"),  # same side: the season's roster stands
+            ("CB", "WR", 0, 0, "CB"),  # hasn't played
+        ],
+    )
+    def test_follows_snaps(
+        self, listed: str, main: str, offense: int, defense: int, expected: str
+    ) -> None:
+        assert two_way_position(listed, main, offense, defense) == expected

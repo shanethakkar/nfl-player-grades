@@ -126,13 +126,16 @@ TEs.
 
 ## Which position a player is graded at
 
-The roster position, with two corrections:
+The roster position, with three corrections:
 
 - 3-4 defensive ends are graded at iDL
   ([ADR-0030](adr/0030-3-4-defensive-ends-are-idl.md)).
 - Edge rushers listed at LB are graded at EDGE, by coverage rate and PFF's
   position code, never by pressures
   ([ADR-0032](adr/0032-edge-rushers-by-role.md)).
+- Someone listed on one side of the ball who plays more snaps on the other is
+  graded at his main position there (Travis Hunter, listed at WR in 2026 with
+  770 snaps at corner and 97 on offense).
 
 ## Role-specific grading (TE only)
 
