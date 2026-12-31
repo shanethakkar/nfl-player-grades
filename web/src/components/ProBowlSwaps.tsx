@@ -65,7 +65,7 @@ export function ProBowlSwaps({ swaps }: { swaps: Swap[] }) {
               >
                 <span className="leading-snug">
                   <span className="block text-[17px] font-medium">{c.label}</span>
-                  <span className="block text-[14px] text-soft ">{termOf(s.name)}</span>
+                  <span className="block text-[14px] text-soft first-letter:uppercase">{termOf(s.name)}</span>
                 </span>
                 <Pair into={into} out={out} mine={s.grade} theirs={theirs?.grade ?? null} />
                 <Value better={!theirs || s.grade >= theirs.grade} name={into.name}>
