@@ -7,6 +7,7 @@ import { Portrait } from "@/components/Portrait";
 import { SearchBox } from "@/components/SearchBox";
 import { TeamLogo } from "@/components/TeamLogo";
 import { getLeaders, getMovers, type Mover } from "@/lib/data/home";
+import { getProBowl, topSnubs } from "@/lib/data/pro-bowl";
 import { getDefaultView, getSeasons } from "@/lib/data/seasons";
 import { getTeamBoard } from "@/lib/data/team";
 import { fmtGrade } from "@/lib/grade";
@@ -19,10 +20,11 @@ import { nickname } from "@/lib/teams";
 export default async function HomePage() {
   const [[season], view] = await Promise.all([getSeasons(), getDefaultView()]);
   const by = view === "overall" ? "rating" : "grade";
-  const [leaders, movers, teams] = await Promise.all([
+  const [leaders, movers, teams, snubs] = await Promise.all([
     getLeaders(season, 10, by),
     getMovers(season, 5),
     getTeamBoard(season).then((rows) => rows.toSorted((a, b) => b[by] - a[by])),
+    getProBowl().then((positions) => topSnubs(positions).slice(0, 3)),
   ]);
   const cast = leaders.filter((l) => !["OL", "K", "P"].includes(l.position));
 
@@ -34,6 +36,14 @@ export default async function HomePage() {
           <div className="mt-9 max-w-[480px]">
             <SearchBox />
           </div>
+          <Link href="/pro-bowl" className="control mt-4 pl-2">
+            <span aria-hidden className="flex">
+              {snubs.map((p) => (
+                <Portrait key={p.id} portrait={p.portrait} team={p.team} eager className="-mr-1.5 h-7 w-7 rounded-full ring-2 ring-raised" logoSize={16} />
+              ))}
+            </span>
+            <span className="ml-1.5">Pro Bowl snubs</span>
+          </Link>
         </div>
         <ul className="grid grid-cols-3 gap-2 sm:gap-3">
           {cast.map(({ position: key, players: [p] }, i) => (

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import type { PositionStrips } from "@/lib/data/how";
-import { AVERAGE, gradeHex, ordinal, SCALE_MAX } from "@/lib/grade";
+import { AVERAGE, gradeHex, ordinal, stripPlace } from "@/lib/grade";
 import { COMPONENTS, position } from "@/lib/positions";
 
 import { Grade } from "./Grade";
@@ -14,18 +14,14 @@ import { Portrait } from "./Portrait";
 
 const ROW = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-2 lg:grid-cols-[290px_minmax(0,1fr)_72px] lg:gap-x-10";
 
-/** Almost everyone is above 45, so the strips start there. */
-const FLOOR = 45;
-const x = (grade: number) => ((Math.max(FLOOR, grade) - FLOOR) / (SCALE_MAX - FLOOR)) * 100;
-
 /** A mark for everyone at the position, and a dot for the leader. The more a stat counts, the taller its marks. */
 function Strip({ field, mine, height }: { field: number[]; mine: number | null; height: number }) {
   return (
     <span aria-hidden className="relative col-span-2 block h-11 max-lg:order-last lg:col-span-1">
-      <span className="absolute inset-y-0 border-l border-dashed border-white/25" style={{ left: `${x(AVERAGE)}%` }} />
+      <span className="absolute inset-y-0 border-l border-dashed border-white/25" style={{ left: `${stripPlace(AVERAGE)}%` }} />
       <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 44" preserveAspectRatio="none">
         <path
-          d={field.map((g) => `M${x(g).toFixed(1)} ${22 - height / 2}v${height}`).join("")}
+          d={field.map((g) => `M${stripPlace(g).toFixed(1)} ${22 - height / 2}v${height}`).join("")}
           stroke="rgb(255 255 255 / 0.34)"
           strokeWidth={2}
           vectorEffect="non-scaling-stroke"
@@ -34,7 +30,7 @@ function Strip({ field, mine, height }: { field: number[]; mine: number | null; 
       {mine != null && (
         <span
           className="absolute top-1/2 h-[18px] w-[18px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-[3px] ring-page"
-          style={{ left: `${x(mine)}%`, backgroundColor: gradeHex(mine) }}
+          style={{ left: `${stripPlace(mine)}%`, backgroundColor: gradeHex(mine) }}
         />
       )}
     </span>
@@ -81,7 +77,7 @@ export function StatStrips({ positions }: { positions: PositionStrips[] }) {
         </div>
 
         <div aria-hidden className="mt-5 lg:ml-[330px] lg:mr-[112px]">
-          <span className="block w-fit -translate-x-1/2 text-[14px] text-soft" style={{ marginLeft: `${x(AVERAGE)}%` }}>
+          <span className="block w-fit -translate-x-1/2 text-[14px] text-soft" style={{ marginLeft: `${stripPlace(AVERAGE)}%` }}>
             Average
           </span>
         </div>

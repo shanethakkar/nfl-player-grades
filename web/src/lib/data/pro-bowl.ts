@@ -1,117 +1,171 @@
 import { memoizeForBuild } from "@/lib/build-memo";
 import { sql } from "@/lib/db";
-import { POSITIONS } from "@/lib/positions";
+import { AVERAGE } from "@/lib/grade";
+import { position, POSITIONS } from "@/lib/positions";
 import roster from "@/lib/pro-bowl-2026.json";
+import { gradeToZ } from "@/lib/scale";
+import { WEIGHTS } from "@/lib/weights";
 
-import { getBoard } from "./board";
-import { type Person, toPerson } from "./people";
+import { type BoardRow, getBoard } from "./board";
+import type { Person } from "./people";
 
 /** The season the picks in `pro-bowl-2026.json` were made for. */
 export const PRO_BOWL_SEASON = 2026;
 
 type Conference = "AFC" | "NFC";
 
+export type ProBowlStat = {
+  name: string;
+  value: number;
+  /** The stat on its own, on the grade scale. */
+  grade: number;
+  /** What it adds to or takes from an average starter's 75. */
+  points: number;
+};
+
 export type ProBowlPlayer = Person & {
   conference: Conference;
-  /** Null if he hasn't played enough to have one. */
-  grade: number | null;
-  /** Place in his conference at the position. Null if he isn't ranked there. */
-  place: number | null;
-  /** The position he is graded at, when it isn't the one he was picked at. */
-  gradedAt: string | null;
-  /** Best at the position in the whole league. */
-  first: boolean;
+  grade: number;
+  /** Place at the position, in the league and in his conference. */
+  rank: number;
+  place: number;
+  /**
+   * A snub has one of his conference's top grades, as many as it picked, and
+   * wasn't picked. Null for everyone else who wasn't.
+   */
+  status: "pick" | "snub" | null;
+  stats: ProBowlStat[];
+  box: Record<string, number | null>;
 };
 
 export type ProBowlPosition = {
   position: string;
-  /** How many the two conferences picked. */
+  /** How many the two conferences picked, and how many of those the grades pick too. */
   spots: number;
-  /** High enough in the grades, not picked. */
-  gradesOnly: ProBowlPlayer[];
-  both: ProBowlPlayer[];
-  proBowlOnly: ProBowlPlayer[];
+  match: number;
+  /** Everyone ranked at the position, best first. */
+  players: ProBowlPlayer[];
+  /** Picked here, but not ranked here. */
+  elsewhere: { name: string; gradedAt: string | null }[];
 };
 
+/** Two players at one position in one conference: the snub, and the pick he'd replace. */
+export type Swap = { position: string; conference: Conference; into: ProBowlPlayer; out: ProBowlPlayer };
+
+/** The page carries every player at every position, so it leaves off digits nobody sees. */
+const round = (v: number, digits: number) => Number(v.toFixed(digits));
+
+/** Splits the distance from 75 between the stats, so the points add up to the grade. */
+function points(position: string, row: BoardRow): ProBowlStat[] {
+  const weights = WEIGHTS[position] ?? {};
+  const parts = Object.entries(row.stats).map(([name, s]) => ({
+    name,
+    ...s,
+    part: Math.abs(weights[name]) * gradeToZ(s.grade),
+  }));
+  const total = parts.reduce((t, p) => t + p.part, 0);
+  return parts
+    .map(({ part, name, value, grade }) => ({
+      name,
+      value: round(value, 4),
+      grade: round(grade, 1),
+      points: total === 0 ? 0 : round((part / total) * (row.grade - AVERAGE), 3),
+    }))
+    .sort((a, b) => Math.abs(weights[b.name]) - Math.abs(weights[a.name]));
+}
+
 /**
- * The Pro Bowl against the grades, by position. Where a conference picked three
- * quarterbacks, the grades pick its three highest-graded ones. Linemen, fullbacks
- * and special teamers other than kickers and punters have no grade of their own,
- * so they are left out.
+ * The Pro Bowl against the grades, by position. Linemen, fullbacks and returners
+ * have no grade of their own. Linebackers are left out because theirs is the
+ * least reliable.
  */
 export const getProBowl = memoizeForBuild(async (): Promise<ProBowlPosition[]> => {
-  const [people, teams, boards] = await Promise.all([
-    sql`
-      SELECT p.player_id, p.full_name, p.slug, p.gsis_id,
-             (SELECT t.abbr FROM player_seasons ps JOIN teams t USING (team_id)
-               WHERE ps.player_id = p.player_id AND ps.season = ${PRO_BOWL_SEASON}
-               ORDER BY ps.games DESC LIMIT 1) AS team
-      FROM players p
-      WHERE p.gsis_id IN ${sql(roster.map((r) => r.gsis))}
-    `,
+  const picks = roster.filter((r) => r.position !== "LB");
+  const [ids, teams, boards] = await Promise.all([
+    sql`SELECT player_id, gsis_id FROM players WHERE gsis_id IN ${sql(picks.map((r) => r.gsis))}`,
     sql`SELECT abbr, conference FROM teams`,
     Promise.all(
-      POSITIONS.filter((p) => roster.some((r) => r.position === p.key)).map(async ({ key }) => ({
+      POSITIONS.filter((p) => p.key !== "OL").map(async ({ key }) => ({
         key: key as string,
-        rows: await getBoard(PRO_BOWL_SEASON, key, "grade"),
+        rows: (await getBoard(PRO_BOWL_SEASON, key, "grade")).filter((r) => r.ranked),
       })),
     ),
   ]);
-  const byGsis = new Map(people.map((r) => [r.gsis_id as string, toPerson(r as never)]));
+  const idOf = new Map(ids.map((r) => [r.gsis_id as string, Number(r.player_id)]));
   const conferenceOf = new Map(teams.map((t) => [t.abbr as string, t.conference as Conference]));
 
-  return boards.map(({ key, rows }) => {
-    const ranked = rows.filter((r) => r.ranked);
-    const out: ProBowlPosition = { position: key, spots: 0, gradesOnly: [], both: [], proBowlOnly: [] };
-    for (const conference of ["AFC", "NFC"] as const) {
-      const list = ranked.filter((r) => r.team && conferenceOf.get(r.team) === conference);
-      const player = (p: Person, grade: number | null, gradedAt: string | null = null): ProBowlPlayer => ({
-        id: p.id,
-        name: p.name,
-        href: p.href,
-        team: p.team,
-        portrait: p.portrait,
-        conference,
-        grade,
-        place: list.findIndex((r) => r.id === p.id) + 1 || null,
-        gradedAt,
-        first: ranked[0]?.id === p.id,
-      });
-      const picked = roster
-        .filter((r) => r.position === key && r.conference === conference)
-        .map((pick) => {
-          const person = byGsis.get(pick.gsis);
-          if (!person) throw new Error(`${pick.name} is not in the players table`);
-          // The Pro Bowl files some players under a different position than the grades do.
-          const home = [key, ...boards.map((b) => b.key)].find((k) =>
-            boards.some((b) => b.key === k && b.rows.some((r) => r.id === person.id)),
-          );
-          const row = boards.find((b) => b.key === home)?.rows.find((r) => r.id === person.id);
-          return player(row ?? person, row?.grade ?? null, home && home !== key ? home : null);
+  return boards
+    .filter(({ key }) => picks.some((p) => p.position === key))
+    .map(({ key, rows }) => {
+      const here = picks
+        .filter((p) => p.position === key)
+        .map((p) => {
+          const id = idOf.get(p.gsis);
+          if (id === undefined) throw new Error(`${p.name} is not in the players table`);
+          return { ...p, id };
         });
-      const spots = picked.length;
-      const agreed = (p: ProBowlPlayer) => p.place !== null && p.place <= spots;
-      out.spots += spots;
-      out.both.push(...picked.filter(agreed));
-      out.proBowlOnly.push(...picked.filter((p) => !agreed(p)));
-      out.gradesOnly.push(
-        ...list.slice(0, spots).filter((r) => !picked.some((p) => p.id === r.id)).map((r) => player(r, r.grade)),
-      );
-    }
-    for (const group of [out.gradesOnly, out.both, out.proBowlOnly]) {
-      group.sort((a, b) => (b.grade ?? 0) - (a.grade ?? 0));
-    }
-    return out;
-  });
+      const seen = { AFC: 0, NFC: 0 };
+      const shown = position(key).box;
+      const players = rows.map((r): ProBowlPlayer => {
+        const conference = conferenceOf.get(r.team ?? "");
+        if (!conference) throw new Error(`${r.name} has no conference`);
+        const place = ++seen[conference];
+        const spots = here.filter((p) => p.conference === conference).length;
+        return {
+          id: r.id,
+          name: r.name,
+          href: r.href,
+          team: r.team,
+          portrait: r.portrait,
+          conference,
+          grade: r.grade,
+          rank: r.rank!,
+          place,
+          status: here.some((p) => p.id === r.id) ? "pick" : place <= spots ? "snub" : null,
+          stats: points(key, r),
+          box: Object.fromEntries(shown.map((b) => [b.key, r.box[b.key] ?? null])),
+        };
+      });
+      return {
+        position: key,
+        spots: here.length,
+        match: here.length - players.filter((p) => p.status === "snub").length,
+        players,
+        elsewhere: here
+          .filter((p) => !players.some((x) => x.id === p.id))
+          .map((p) => ({
+            name: p.name,
+            gradedAt: boards.find((b) => b.key !== key && b.rows.some((r) => r.id === p.id))?.key ?? null,
+          })),
+      };
+    });
 });
 
-export type Snub = ProBowlPlayer & { position: string; grade: number };
+const KICKING = ["K", "P"];
 
-/** The best at each position in the league, where he wasn't picked. */
-export function topSnubs(positions: ProBowlPosition[]): Snub[] {
+/** The highest-graded snub for the lowest-graded pick, then the next pair, widest gap first. */
+export function getSwaps(positions: ProBowlPosition[]): Swap[] {
   return positions
-    .flatMap(({ position, gradesOnly }) =>
-      gradesOnly.filter((p) => p.first).map((p) => ({ ...p, position, grade: p.grade ?? 0 })),
+    .filter((p) => !KICKING.includes(p.position))
+    .flatMap(({ position, players }) =>
+      (["AFC", "NFC"] as const).flatMap((conference) => {
+        const mine = players.filter((p) => p.conference === conference);
+        const out = mine.filter((p) => p.status === "pick").reverse();
+        return mine
+          .filter((p) => p.status === "snub")
+          .flatMap((into, i) => (out[i] && out[i].grade < into.grade ? [{ position, conference, into, out: out[i] }] : []));
+      }),
     )
+    .sort((a, b) => b.into.grade - b.out.grade - (a.into.grade - a.out.grade));
+}
+
+/** The best snub at each position, best grade first. */
+export function topSnubs(positions: ProBowlPosition[]) {
+  return positions
+    .filter((p) => !KICKING.includes(p.position))
+    .flatMap(({ position, players }) => {
+      const best = players.find((p) => p.status === "snub");
+      return best ? [{ ...best, position }] : [];
+    })
     .sort((a, b) => b.grade - a.grade);
 }

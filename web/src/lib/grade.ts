@@ -26,6 +26,11 @@ export function scalePercent(grade: number): number {
   return Math.max(0, Math.min(100, p));
 }
 
+/** Position on a stat strip, as a percentage. Almost everyone is above 45, so strips start there. */
+export function stripPlace(grade: number): number {
+  return ((Math.max(45, grade) - 45) / (SCALE_MAX - 45)) * 100;
+}
+
 export function fmtGrade(grade: number | null | undefined): string {
   return grade == null ? "–" : String(Math.round(grade));
 }

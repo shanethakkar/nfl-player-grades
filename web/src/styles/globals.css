@@ -113,6 +113,49 @@
   animation-delay: calc(var(--i, 0) * 45ms);
 }
 
+/*
+ * Faces stacked by grade: 4 grades to a column on phones, 2 on wider screens.
+ * Each face carries its place in both layouts.
+ */
+.faces {
+  container-type: inline-size;
+}
+.faces-plot {
+  --cols: 13;
+  --rows: var(--r4);
+  --w: calc(100cqw / var(--cols));
+  --h: var(--w);
+  height: calc(var(--rows) * var(--h));
+}
+.face-at {
+  --col: var(--c4);
+  --row: var(--r4);
+  left: calc(var(--col) * var(--w));
+  bottom: calc(var(--row) * var(--h));
+}
+@media (min-width: 640px) {
+  .faces-plot {
+    --cols: 26;
+    --rows: var(--r2);
+    /* Tall columns squeeze, so the whole chart stays on one screen. */
+    --h: min(var(--w), 420px / var(--rows));
+  }
+  .face-at {
+    --col: var(--c2);
+    --row: var(--r2);
+  }
+}
+@keyframes stack {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+.face-in {
+  animation: stack 320ms theme("transitionTimingFunction.out") backwards;
+  animation-delay: calc(var(--col) * 14ms);
+}
+
 /* See lib/detail.ts. */
 html:not([data-view="advanced"]) .advanced-only {
   display: none !important;
@@ -131,6 +174,7 @@ dialog[open] {
 
 @media (prefers-reduced-motion: reduce) {
   .arrive,
+  .face-in,
   dialog[open] {
     animation: none;
   }

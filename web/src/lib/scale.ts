@@ -5,6 +5,11 @@ export function zToGrade(z: number): number {
   return 40 + 60 / (1 + Math.exp(-(0.85 * z + 0.336)));
 }
 
+/** The other way round. */
+export function gradeToZ(grade: number): number {
+  return (Math.log((grade - 40) / (100 - grade)) - 0.336) / 0.85;
+}
+
 /** +1 when a higher value is better, -1 when lower is. */
 export function direction(position: string, component: string): 1 | -1 {
   return (WEIGHTS[position]?.[component] ?? 1) < 0 ? -1 : 1;

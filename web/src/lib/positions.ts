@@ -223,3 +223,11 @@ export const COMPONENTS: Record<string, Component> = {
   p_net_avg: { label: "Net yards", short: "Net avg.", format: one, about: "Yards per punt after subtracting the return, and 20 for a touchback." },
   p_inside_20_rate: { label: "Pinning opponents", short: "Inside 20", format: pct(1), about: "Share of punts that left the other team inside its own 20." },
 };
+
+/** A stat's technical name as it reads after a number: "RYOE", "success". Empty when the label already says it. */
+export function termOf(component: string): string {
+  const { label, short } = COMPONENTS[component];
+  const term = short.replace(" +/−", "");
+  if (label.toLowerCase().startsWith(term.toLowerCase())) return "";
+  return /^[A-Z][a-z]/.test(term) ? term[0].toLowerCase() + term.slice(1) : term;
+}
